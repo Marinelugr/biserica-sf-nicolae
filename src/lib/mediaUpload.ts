@@ -1,4 +1,4 @@
-// Încărcarea pozelor din admin, folosită de MediaGallery și ImageUploadButton.
+// Încărcarea pozelor din admin, folosită de MediaPicker (src/components/admin/media).
 // Pe TopHost (LiteSpeed + Passenger) un răspuns de eroare poate fi o pagină
 // HTML (502/503), nu JSON, deci corpul se citește ca text și se parsează doar
 // dacă se poate. Mesajele ajung direct la utilizator: în română, fără termeni tehnici.

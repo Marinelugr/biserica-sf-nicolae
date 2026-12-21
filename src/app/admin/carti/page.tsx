@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminSignOutButton from '@/components/admin/AdminSignOutButton'
-import ImageUploadButton from '@/components/admin/ImageUploadButton'
+import MediaPicker from '@/components/admin/media/MediaPicker'
 import {
   DndContext,
   closestCenter,
@@ -639,18 +639,14 @@ export default function AdminCartiPage() {
               {/* ── Imagine principală ──────────────────────────────────── */}
               <div style={{ borderTop: '1px solid #1E1208', paddingTop: '1.1rem' }}>
                 <div style={{ color: '#C9A84C', fontFamily: 'Georgia, serif', fontSize: '0.875rem', marginBottom: '0.875rem' }}>🖼️ Imagine principală (cover)</div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
                     value={bookForm.imageUrl}
                     onChange={e => setBookForm(f => ({ ...f, imageUrl: e.target.value }))}
                     placeholder="https://..."
                     style={{ ...inp, flex: 1 }}
                   />
-                  <ImageUploadButton
-                    key={`img-${editBook?.id ?? 'new'}`}
-                    onUpload={url => setBookForm(f => ({ ...f, imageUrl: url }))}
-                    label="Încarcă"
-                  />
+                  <MediaPicker key={`img-${editBook?.id ?? 'new'}`} onPick={items => items.forEach(({ url }) => setBookForm(f => ({ ...f, imageUrl: url })))} computerLabel="Încarcă" useLabel="Folosește ca copertă" />
                 </div>
                 {bookForm.imageUrl && (
                   <div style={{ marginTop: '0.75rem', position: 'relative', display: 'inline-block' }}>
@@ -663,11 +659,7 @@ export default function AdminCartiPage() {
               {/* ── Galerie imagini ─────────────────────────────────────── */}
               <div style={{ borderTop: '1px solid #1E1208', paddingTop: '1.1rem' }}>
                 <div style={{ color: '#C9A84C', fontFamily: 'Georgia, serif', fontSize: '0.875rem', marginBottom: '0.875rem' }}>📷 Galerie imagini</div>
-                <ImageUploadButton
-                  key={`gal-${editBook?.id ?? 'new'}`}
-                  onUpload={url => setBookForm(f => ({ ...f, galleryUrls: [...f.galleryUrls, url] }))}
-                  label="+ Adaugă imagine"
-                />
+                <MediaPicker key={`gal-${editBook?.id ?? 'new'}`} multiple onPick={items => items.forEach(({ url }) => setBookForm(f => ({ ...f, galleryUrls: [...f.galleryUrls, url] })))} computerLabel="+ Adaugă imagine" useLabel="Adaugă în galerie" />
                 {bookForm.galleryUrls.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
                     {bookForm.galleryUrls.map((url, i) => (

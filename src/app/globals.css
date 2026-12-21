@@ -263,6 +263,8 @@
   .rich ul, .rich ol { padding-left: 1.4em; }
   .rich ul { list-style: disc; }
   .rich ol { list-style: decimal; }
+  /* Video inserat în editor (MediaPicker → TipTap); pozele au regula .rich img de mai jos */
+  .rich video { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 14px; background: #000; }
   .rich li + li { margin-top: .35em; }
   .rich strong { font-weight: 600; color: #fff6e2; }
   .rich em { font-style: italic; }

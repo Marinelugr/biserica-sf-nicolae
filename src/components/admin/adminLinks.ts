@@ -11,6 +11,7 @@ export const ADMIN_LINKS: { href: string; label: string; exact?: boolean }[] = [
   { href: '/admin/paroh', label: '⛪ Parohul Bisericii' },
   { href: '/admin/mesaj-parinte', label: '✉️ Mesajul Părintelui' },
   { href: '/admin/video', label: '🎬 Video' },
+  { href: '/admin/telefon', label: '📱 De pe telefon' },
   { href: '/admin/magazin', label: '🛒 Magazin' },
   { href: '/admin/donatii', label: '💰 Donații' },
   { href: '/admin/contact', label: '📞 Contact' },
