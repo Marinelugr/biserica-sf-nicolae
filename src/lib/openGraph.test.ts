@@ -41,7 +41,7 @@ describe('paginile publice', () => {
   const root = path.resolve(process.cwd(), 'src/app')
   const pages = (dir: string): string[] => readdirSync(dir).flatMap(name => {
     const p = path.join(dir, name)
-    if (statSync(p).isDirectory()) return name === 'admin' || name === 'dev' || name === 'api' ? [] : pages(p)
+    if (statSync(p).isDirectory()) return name === 'admin' || name === 'dev' || name === 'api' || name === 'm' ? [] : pages(p)
     return name === 'page.tsx' ? [p] : []
   })
 

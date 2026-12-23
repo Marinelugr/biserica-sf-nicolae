@@ -7,7 +7,7 @@ sharp.concurrency(1)
 
 // Server-side (Node/sharp) counterpart to imageOptimizer.ts (browser/Canvas).
 // Runs on every upload through /api/admin/upload — the single funnel used by
-// MediaGallery, ImageUploadButton and the retroactive recompress script — so
+// MediaPicker (all admin forms) and the retroactive recompress script — so
 // it's the one place that guarantees a compressed, correctly-oriented result
 // regardless of what the client sent (already-optimized WebP, a raw phone
 // photo, or a file fetched directly by the retro script).
@@ -72,5 +72,46 @@ export async function processImageBuffer(input: Buffer, contentType: string): Pr
     // nedecodabil (HEIC: „Support for this compression format has not been built in”) — nu mai
     // păstrăm originalul: un .heic salvat nu se poate afișa în Chrome, nici în admin, nici pe site
     return { buffer: input, contentType, ext: extFromContentType(contentType), originalSize, finalSize: originalSize, wasOptimized: false, failed: true }
+  }
+}
+
+// ─── Pozele de pe telefon (docs/media-telefon.md) ───────────────────────────
+// Același pipeline (processImageBuffer), plus două garanții: fără metadate (GPS) chiar dacă
+// originalul a fost păstrat pentru că era deja mic, și o miniatură de 480 px pentru previzualizare.
+
+const THUMB_DIMENSION = 480
+const REENCODE: Record<string, 'jpeg' | 'png' | 'webp'> = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' }
+
+export interface PhoneImage {
+  buffer: Buffer
+  contentType: string
+  ext: string
+  width: number | null
+  height: number | null
+  thumb: Buffer | null
+}
+
+export async function processPhoneImage(input: Buffer, contentType: string): Promise<PhoneImage | null> {
+  const processed = await processImageBuffer(input, contentType)
+  if (processed.failed) return null
+  let buffer = processed.buffer
+  if (!processed.wasOptimized && REENCODE[processed.contentType]) {
+    // originalul a rămas (deja optimizat în browser): îl rescriem fără EXIF/XMP/GPS, cu orientarea aplicată
+    buffer = await sharp(buffer, { failOn: 'none' }).rotate().toFormat(REENCODE[processed.contentType]).toBuffer()
+  }
+  const meta = await sharp(buffer, { failOn: 'none', animated: processed.contentType === 'image/gif' }).metadata().catch(() => null)
+  const thumb = await sharp(buffer, { failOn: 'none' })
+    .rotate()
+    .resize({ width: THUMB_DIMENSION, height: THUMB_DIMENSION, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 78 })
+    .toBuffer()
+    .catch(() => null)
+  return {
+    buffer,
+    contentType: processed.contentType,
+    ext: processed.ext,
+    width: meta?.width ?? null,
+    height: meta?.pageHeight ?? meta?.height ?? null,
+    thumb,
   }
 }

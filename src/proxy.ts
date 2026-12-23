@@ -18,8 +18,31 @@ function isLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value)
 }
 
+/** Pagini fără header/footer (layout-ul rădăcină citește antetul). Vezi src/app/m/[token]. */
+const BARE_HEADER = 'x-pm-bare'
+
+function isBarePath(pathname: string) {
+  return pathname === '/m' || pathname.startsWith('/m/')
+}
+
+/** Antetul nu poate fi trimis din afară: se șterge la toate cererile și se pune doar pe /m/*. */
+function forwardHeaders(request: NextRequest, bare: boolean): Headers {
+  const headers = new Headers(request.headers)
+  headers.delete(BARE_HEADER)
+  if (bare) headers.set(BARE_HEADER, '1')
+  return headers
+}
+
 export function proxy(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl
+
+  if (isBarePath(pathname)) {
+    const res = NextResponse.next({ request: { headers: forwardHeaders(request, true) } })
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    res.headers.set('Referrer-Policy', 'no-referrer')
+    res.headers.set('Cache-Control', 'no-store')
+    return res
+  }
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return adminAuth(request, event)
@@ -40,12 +63,12 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
 
     const url = request.nextUrl.clone()
     url.pathname = canonicalRest
-    const res = NextResponse.rewrite(url)
+    const res = NextResponse.rewrite(url, { request: { headers: forwardHeaders(request, false) } })
     res.cookies.set('locale', maybeLocale, { path: '/', maxAge: 31536000, sameSite: 'lax' })
     return res
   }
 
-  const res = NextResponse.next()
+  const res = NextResponse.next({ request: { headers: forwardHeaders(request, false) } })
   res.cookies.set('locale', defaultLocale, { path: '/', maxAge: 31536000, sameSite: 'lax' })
   return res
 }

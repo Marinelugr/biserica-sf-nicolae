@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminSignOutButton from '@/components/admin/AdminSignOutButton'
-import ImageUploadButton from '@/components/admin/ImageUploadButton'
+import MediaPicker from '@/components/admin/media/MediaPicker'
 import MediaGallery from '@/components/admin/MediaGallery'
 
 const TipTapEditor = dynamic(() => import('@/components/admin/TipTapEditor'), { ssr: false })
@@ -138,14 +138,14 @@ export default function AdminSfantulNicolaePage() {
                 <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1 }}>
                     <label style={lbl}>URL icoană</label>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                       <input
                         value={form.iconUrl}
                         onChange={e => set('iconUrl', e.target.value)}
                         placeholder="https://... sau încarcă mai jos"
                         style={{ ...inp, flex: 1 }}
                       />
-                      <ImageUploadButton onUpload={url => set('iconUrl', url)} />
+                      <MediaPicker onPick={items => items.forEach(({ url }) => set('iconUrl', url))} useLabel="Folosește ca icoană" />
                     </div>
                     <p style={{ color: '#3A2A0A', fontFamily: 'Georgia, serif', fontSize: '0.75rem', marginTop: '0.4rem' }}>
                       Introduceți un URL sau încărcați direct din calculator.

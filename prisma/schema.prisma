@@ -407,3 +407,46 @@ model DonationConfig {
   videoLinks    Json     @default("[]")
   updatedAt     DateTime @updatedAt
 }
+
+// ─── Media de pe telefon (docs/media-telefon.md) ─────────────────────────────
+
+/// Sesiune de împerechere calculator ↔ telefon. Se păstrează doar hash-ul SHA-256 al tokenului.
+model MediaPairing {
+  id              String           @id @default(cuid())
+  tokenHash       String           @unique
+  createdByUserId String
+  /// Fișiere acceptate în sesiune (limită atomică, max 30)
+  itemCount       Int              @default(0)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  items           MediaInboxItem[]
+
+  @@index([expiresAt])
+}
+
+/// Fișier trimis de pe telefon, în așteptare până e folosit într-un formular.
+/// pairingId NULL = încărcat din /admin/telefon (admin logat pe telefon).
+model MediaInboxItem {
+  id               String        @id @default(cuid())
+  pairingId        String?
+  pairing          MediaPairing? @relation(fields: [pairingId], references: [id], onDelete: Cascade)
+  uploadedByUserId String?
+  storagePath      String
+  thumbPath        String?
+  url              String
+  thumbnailUrl     String?
+  mime             String
+  size             Int
+  width            Int?
+  height           Int?
+  /// Numele de pe telefon, curățat; doar pentru afișare, niciodată în calea din Storage
+  originalName     String?       @db.VarChar(120)
+  /// uploading (video în curs) | pending | used | expired
+  status           String        @default("pending")
+  usedAt           DateTime?
+  createdAt        DateTime      @default(now())
+
+  @@index([pairingId, createdAt])
+  @@index([status, createdAt])
+}

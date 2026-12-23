@@ -1,9 +1,8 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { optimizeImage, blobToFile, formatBytes } from '@/lib/imageOptimizer'
-import { uploadImage, attachMedia } from '@/lib/mediaUpload'
-import { isHeic, convertHeicToJpeg } from '@/lib/heic'
+import { attachMedia } from '@/lib/mediaUpload'
+import MediaPicker, { type MediaPickerHandle, type PickedMedia } from '@/components/admin/media/MediaPicker'
 import { movePending, removePending, setPendingCaption, type PendingMedia } from '@/lib/pendingMedia'
 import { describeLoadFailure } from '@/lib/imageLoad'
 
@@ -36,13 +35,6 @@ function Spinner() {
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </span>
   )
-}
-
-interface UploadSummary {
-  ok: number
-  total: number
-  failures: { name: string; reason: string }[]
-  skipped: number
 }
 
 const NO_PENDING: PendingMedia[] = []
@@ -85,21 +77,19 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
   const [items, setItems] = useState<MediaItem[]>([])
   const [loading, setLoading] = useState(!isPending)
   const [uploading, setUploading] = useState(false)
-  const [uploadStatus, setUploadStatus] = useState('')
-  const [uploadProgress, setUploadProgress] = useState(0)
-  const [uploadTotal, setUploadTotal] = useState(0)
-  const [error, setError] = useState('')
-  const [summary, setSummary] = useState<UploadSummary | null>(null)
   const [saving, setSaving] = useState(false)
   // Pozele care nu se încarcă în browser (stare de eroare din GalleryImage, nu după extensie).
   const [broken, setBroken] = useState<Set<string>>(() => new Set())
   const [cleaning, setCleaning] = useState<{ done: number; total: number } | null>(null)
   const [cleanResult, setCleanResult] = useState<{ text: string; failed: boolean } | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const pickerRef = useRef<MediaPickerHandle | null>(null)
 
   // Ultima listă în așteptare, citită în bucla de încărcare (props-ul se schimbă între poze).
   const pendingRef = useRef(pending)
   useEffect(() => { pendingRef.current = pending }, [pending])
+  // Idem pentru galeria salvată: ordinea noii poze = câte sunt deja.
+  const itemsRef = useRef(items)
+  useEffect(() => { itemsRef.current = items }, [items])
 
   const shown: MediaItem[] = isPending
     ? pending.map(p => ({ id: p.tempId, url: p.url, thumbnailUrl: p.thumbnailUrl, caption: p.caption, order: p.order }))
@@ -134,82 +124,20 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
     return () => { if (uploading) onUploadingChange?.(false) }
   }, [uploading, onUploadingChange])
 
-  // Avertisment dacă pagina e închisă în timpul încărcării.
-  useEffect(() => {
-    if (!uploading) return
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [uploading])
-
-  // Principala, apoi miniatura: una după alta, ca serverul să ruleze un singur
-  // proces sharp odată. HEIC se convertește întâi în JPEG (altfel poza e refuzată).
-  // Dacă optimizarea în browser eșuează, se trimite fișierul fără miniatură; serverul îl comprimă oricum.
-  async function uploadOne(original: File): Promise<{ url: string; thumbnailUrl?: string }> {
-    let file = original
-    if (isHeic(original)) {
-      setUploadStatus(`Se convertește ${original.name} din HEIC...`)
-      file = await convertHeicToJpeg(original)
-    }
-    let mainFile = file
-    let thumbFile: File | null = null
-    try {
-      setUploadStatus(`Se optimizează ${file.name}...`)
-      const { blob, thumbnailBlob, originalSize, optimizedSize } = await optimizeImage(file)
-      mainFile = blobToFile(blob, file.name)
-      thumbFile = blobToFile(thumbnailBlob, `thumb_${file.name}`)
-      const reduction = Math.round((1 - optimizedSize / originalSize) * 100)
-      setUploadStatus(`${formatBytes(originalSize)} → ${formatBytes(optimizedSize)} (−${reduction}%) · Se încarcă...`)
-    } catch {
-      setUploadStatus(`${file.name} (${formatBytes(file.size)}) · Se încarcă...`)
-    }
-
-    const url = await uploadImage(mainFile)
-    // Miniatura e opțională: fără ea, galeria afișează poza principală.
-    const thumbnailUrl = thumbFile ? await uploadImage(thumbFile, { thumbnail: true }).catch(() => undefined) : undefined
-    return { url, thumbnailUrl }
-  }
-
-  async function handleFiles(files: FileList) {
-    if (!files.length) return
-    const all = Array.from(files)
-    const remaining = maxPhotos - shown.length
-    const toUpload = all.slice(0, Math.max(remaining, 0))
-    if (!toUpload.length) { setError(`Limita de ${maxPhotos} poze atinsă.`); return }
-
-    setUploading(true)
-    setUploadProgress(0)
-    setUploadTotal(toUpload.length)
-    setError('')
-    setSummary(null)
-    setUploadStatus('')
-
-    const failures: UploadSummary['failures'] = []
-    let ok = 0
-    const baseOrder = shown.length
-
-    for (const [i, file] of toUpload.entries()) {
-      try {
-        const { url, thumbnailUrl } = await uploadOne(file)
-        if (entityId === null) {
-          const current = pendingRef.current
-          setPending([...current, { tempId: newTempId(), url, thumbnailUrl, caption: '', order: current.length }])
-        } else {
-          const item = await attachMedia<MediaItem>({ url, thumbnailUrl, entityType, entityId, order: baseOrder + ok })
-          setItems(prev => [...prev, item])
-        }
-        ok++
-      } catch (err) {
-        const reason = err instanceof Error ? err.message.replace(`${file.name}: `, '') : 'Eroare necunoscută'
-        failures.push({ name: file.name, reason })
+  // Fiecare poză, imediat ce e gata (de pe calculator, din bibliotecă sau de pe telefon). La eroare,
+  // MediaPicker o trece în rezumat. Fără reîncercare la atașare: un POST repetat ar dubla poza.
+  async function addPicked(picked: PickedMedia[]) {
+    for (const { url, thumbnailUrl, kind } of picked) {
+      if (kind !== 'image') throw new Error('Galeria acceptă doar poze.')
+      if (entityId === null) {
+        const current = pendingRef.current
+        setPending([...current, { tempId: newTempId(), url, thumbnailUrl, caption: '', order: current.length }])
+      } else {
+        const item = await attachMedia<MediaItem>({ url, thumbnailUrl, entityType, entityId, order: itemsRef.current.length })
+        itemsRef.current = [...itemsRef.current, item]
+        setItems(prev => [...prev, item])
       }
-      setUploadProgress(i + 1)
     }
-
-    setSummary({ ok, total: toUpload.length, failures, skipped: all.length - toUpload.length })
-    setUploading(false)
-    setUploadStatus('')
-    if (inputRef.current) inputRef.current.value = ''
   }
 
   async function handleDelete(id: string) {
@@ -282,11 +210,11 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
   return (
     <div>
       {/* Counter + actions */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-        <span style={{ color: '#5A4020', fontFamily: 'Georgia, serif', fontSize: '0.8rem' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <span style={{ color: '#5A4020', fontFamily: 'Georgia, serif', fontSize: '0.8rem', paddingTop: '0.5rem' }}>
           {shown.length} din {maxPhotos} poze
         </span>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
           {isPending ? (
             <span style={{ color: '#5A4020', fontFamily: 'Georgia, serif', fontSize: '0.78rem', alignSelf: 'center' }}>
               {pendingNote}
@@ -300,67 +228,19 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
               {saving ? 'Se salvează...' : '💾 Salvează ordine & captions'}
             </button>
           )}
-          <button type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading || shown.length >= maxPhotos}
-            style={{ backgroundColor: '#8B1A1A', color: '#F2EBD9', border: 'none', borderRadius: '4px', padding: '0.4rem 0.875rem', fontFamily: 'Georgia, serif', fontSize: '0.8rem', cursor: (uploading || shown.length >= maxPhotos) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', opacity: shown.length >= maxPhotos ? 0.5 : 1 }}
-          >
-            {uploading ? <><Spinner /> Se optimizează...</> : '📎 Adaugă poze'}
-          </button>
+          <MediaPicker
+            multiple
+            withThumbnails
+            primary
+            computerLabel="Adaugă poze"
+            useLabel="Adaugă în galerie"
+            remaining={maxPhotos - shown.length}
+            onPick={addPicked}
+            onBusyChange={setUploading}
+            handleRef={pickerRef}
+          />
         </div>
       </div>
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*,.heic,.heif"
-        multiple
-        style={{ display: 'none' }}
-        onChange={e => e.target.files && handleFiles(e.target.files)}
-      />
-
-      {/* Progress */}
-      {uploading && (
-        <div style={{ marginBottom: '1rem' }}>
-          {uploadTotal > 1 && (
-            <div style={{ marginBottom: '0.4rem' }}>
-              <div style={{ backgroundColor: '#1A1008', borderRadius: '4px', height: '5px', overflow: 'hidden' }}>
-                <div style={{ backgroundColor: '#C9A84C', height: '100%', width: `${(uploadProgress / uploadTotal) * 100}%`, transition: 'width 0.3s' }} />
-              </div>
-              <span style={{ color: '#5A4020', fontFamily: 'Georgia, serif', fontSize: '0.72rem', marginTop: '0.25rem', display: 'block' }}>
-                {uploadProgress} / {uploadTotal} poze
-              </span>
-            </div>
-          )}
-          {uploadStatus && (
-            <div style={{ color: '#8B6014', fontFamily: 'Georgia, serif', fontSize: '0.78rem', padding: '0.5rem 0.75rem', backgroundColor: '#0A0704', borderRadius: '4px', border: '1px solid #1A1008' }}>
-              ⚡ {uploadStatus}
-            </div>
-          )}
-        </div>
-      )}
-
-      {error && (
-        <div style={{ color: '#CA4A4A', fontFamily: 'Georgia, serif', fontSize: '0.8rem', marginBottom: '0.75rem' }}>✗ {error}</div>
-      )}
-
-      {summary && (
-        <div style={{ fontFamily: 'Georgia, serif', fontSize: '0.8rem', marginBottom: '0.75rem', padding: '0.5rem 0.75rem', backgroundColor: '#0A0704', borderRadius: '4px', border: `1px solid ${summary.failures.length ? '#3A1010' : '#1A1008'}` }}>
-          <div style={{ color: summary.failures.length ? '#CA4A4A' : '#7A9A50' }}>
-            {summary.failures.length ? '✗' : '✓'} {summary.ok} din {summary.total} {summary.total === 1 ? 'poză încărcată' : 'poze încărcate'}.
-          </div>
-          {summary.failures.length > 0 && (
-            <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem', color: '#C06050' }}>
-              {summary.failures.map((f, i) => <li key={i}><strong>{f.name}</strong>: {f.reason}</li>)}
-            </ul>
-          )}
-          {summary.skipped > 0 && (
-            <div style={{ color: '#8B6014', marginTop: '0.35rem' }}>
-              {summary.skipped} {summary.skipped === 1 ? 'poză nu a fost adăugată' : 'poze nu au fost adăugate'}: limita este de {maxPhotos} poze.
-            </div>
-          )}
-        </div>
-      )}
 
       {(brokenShown.length > 0 || cleaning) && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontFamily: 'Georgia, serif', fontSize: '0.8rem', marginBottom: '0.75rem', padding: '0.5rem 0.75rem', backgroundColor: '#1A0606', borderRadius: '4px', border: '1px solid #6A2020', color: '#E06A5A' }}>
@@ -389,7 +269,7 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
 
       {shown.length === 0 ? (
         <div
-          onClick={() => inputRef.current?.click()}
+          onClick={() => pickerRef.current?.openComputer()}
           style={{ padding: '3rem 1rem', textAlign: 'center', color: '#3A2A0A', fontFamily: 'Georgia, serif', fontSize: '0.875rem', border: '1px dashed #2A1A0A', borderRadius: '6px', cursor: 'pointer' }}
         >
           Nicio imagine. Click pentru a adăuga poze.<br />

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
-import ImageUploadButton from '@/components/admin/ImageUploadButton'
+import MediaPicker from '@/components/admin/media/MediaPicker'
 import MediaGallery from '@/components/admin/MediaGallery'
 import { attachPendingMedia } from '@/lib/mediaUpload'
 import type { PendingMedia } from '@/lib/pendingMedia'
@@ -125,11 +125,11 @@ export default function NouArticolPage() {
                 </div>
                 <div>
                   <label style={lbl}>Imagine principală</label>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     <input type="text" value={form.imageUrl}
                       onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
                       placeholder="https://..." style={{ ...inp, flex: 1 }} />
-                    <ImageUploadButton onUpload={url => setForm(f => ({ ...f, imageUrl: url }))} />
+                    <MediaPicker onPick={items => items.forEach(({ url }) => setForm(f => ({ ...f, imageUrl: url })))} useLabel="Folosește ca copertă" />
                   </div>
                 </div>
               </div>

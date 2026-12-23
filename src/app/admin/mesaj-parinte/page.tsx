@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminSignOutButton from '@/components/admin/AdminSignOutButton'
-import ImageUploadButton from '@/components/admin/ImageUploadButton'
+import MediaPicker from '@/components/admin/media/MediaPicker'
 import PriestMessageCard from '@/components/homepage/PriestMessageCard'
 import PriestMessageLetter from '@/components/homepage/PriestMessageLetter'
 import { FALLBACK_SEMNATURA, MAX_MESSAGE_HTML, messageExcerptHtml, messageToHtml } from '@/lib/priestMessage'
@@ -196,9 +196,9 @@ export default function AdminMesajParintePage() {
                 <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1 }}>
                     <label style={lbl}>URL fotografie</label>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                       <input value={form.photoUrl} onChange={e => set('photoUrl', e.target.value)} placeholder="https://..." style={{ ...inp, flex: 1 }} />
-                      <ImageUploadButton onUpload={url => set('photoUrl', url)} label="Încarcă foto" />
+                      <MediaPicker onPick={items => items.forEach(({ url }) => set('photoUrl', url))} computerLabel="Încarcă foto" useLabel="Folosește ca fotografie" />
                     </div>
                   </div>
                   {form.photoUrl && (

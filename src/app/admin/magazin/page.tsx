@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminSignOutButton from '@/components/admin/AdminSignOutButton'
-import ImageUploadButton from '@/components/admin/ImageUploadButton'
+import MediaPicker from '@/components/admin/media/MediaPicker'
 
 const TipTapEditor = dynamic(() => import('@/components/admin/TipTapEditor'), { ssr: false })
 
@@ -233,9 +233,9 @@ export default function AdminMagazinPage() {
               {/* Image */}
               <div>
                 <label style={lbl}>URL imagine</label>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <input value={form.imageUrl} onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))} placeholder="https://..." style={{ ...inp, flex: 1 }} />
-                  <ImageUploadButton onUpload={url => setForm(f => ({ ...f, imageUrl: url }))} />
+                  <MediaPicker onPick={items => items.forEach(({ url }) => setForm(f => ({ ...f, imageUrl: url })))} useLabel="Folosește ca imagine" />
                   {form.imageUrl && (
                     <img src={form.imageUrl} alt="" style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #2A1A0A', flexShrink: 0 }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
                   )}

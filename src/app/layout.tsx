@@ -10,6 +10,12 @@ import ScrollToTop from '@/components/ScrollToTop'
 import CookieNotice from '@/components/CookieNotice'
 import { SITE_URL } from '@/lib/site'
 import { siteOpenGraph } from '@/lib/openGraph'
+import { headers } from 'next/headers'
+
+// Paginile marcate de proxy (/m/*, încărcarea de pe telefon): fără header, footer, JSON-LD sau OpenGraph.
+async function isBare() {
+  return (await headers()).get('x-pm-bare') === '1'
+}
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin', 'latin-ext'],
@@ -29,6 +35,7 @@ const ebGaramond = EB_Garamond({
 })
 
 export async function generateMetadata(): Promise<Metadata> {
+  if (await isBare()) return { robots: { index: false, follow: false }, referrer: 'no-referrer' }
   const [locale, t] = await Promise.all([getServerLocale(), getServerT()])
   const m = t.meta.site
 
@@ -66,6 +73,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const initialLocale = await getServerLocale()
+  if (await isBare()) {
+    return (
+      <html lang="ro" className={`${cormorant.variable} ${ebGaramond.variable} h-full`}>
+        <body className="min-h-full antialiased">{children}</body>
+      </html>
+    )
+  }
   return (
     <html
       lang={initialLocale}
