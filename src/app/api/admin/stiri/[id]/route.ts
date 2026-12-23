@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
-import { chisinauLocalToUTC } from '@/lib/chisinauTime'
-import { normalizeSeoKeywords } from '@/lib/seo'
+import { updateArticle } from '@/lib/content/articles.server'
 
 export async function PATCH(
   req: NextRequest,
@@ -12,23 +11,10 @@ export async function PATCH(
   if (!session) return NextResponse.json({ error: 'Neautorizat' }, { status: 401 })
 
   const { id } = await params
-  const { titleRo, slug, category, imageUrl, published, scheduledFor, contentRo, seoKeywords } = await req.json()
+  const body = await req.json()
 
   try {
-    const article = await prisma.article.update({
-      where: { id },
-      data: {
-        titleRo,
-        slug,
-        category: category || null,
-        imageUrl: imageUrl || null,
-        published: !!published,
-        publishedAt: published ? new Date() : null,
-        scheduledFor: scheduledFor ? chisinauLocalToUTC(scheduledFor) : null,
-        contentRo: contentRo || '',
-        seoKeywords: normalizeSeoKeywords(seoKeywords),
-      },
-    })
+    const article = await updateArticle(id, body)
     return NextResponse.json(article)
   } catch {
     return NextResponse.json({ error: 'Eroare server' }, { status: 500 })

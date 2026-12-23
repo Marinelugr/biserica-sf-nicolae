@@ -85,6 +85,14 @@ export function startMockStorage({ port, key, maxBytes = 50 * 1024 * 1024 }) {
         res.end(obj.body)
         return
       }
+      if (req.method === 'GET' && (m = p.match(/^\/storage\/v1\/object\/(.+)$/))) { // download() cu cheia
+        if (!authed(req)) return json(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'no key' })
+        const obj = objects.get(m[1])
+        if (!obj) return json(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+        res.writeHead(200, { ...cors, 'Content-Type': obj.contentType, 'Content-Length': obj.body.length })
+        res.end(obj.body)
+        return
+      }
       json(res, 404, { statusCode: '404', error: 'not_found', message: `mock: ${req.method} ${p}` })
     } catch (err) {
       json(res, 500, { statusCode: '500', error: 'mock', message: String(err) })

@@ -48,8 +48,8 @@ describe('POST /api/admin/media', () => {
     expect(await res.json()).toEqual({ count: 2 })
     expect(createMany).toHaveBeenCalledTimes(1)
     expect(createMany.mock.calls[0][0].data).toEqual([
-      { url: pub('a.webp'), thumbnailUrl: `${SB}/storage/v1/object/public/images/thumbnails/a.webp`, caption: 'Hram', order: 0, entityType: 'article', entityId: 'a1' },
-      { url: pub('b.webp'), thumbnailUrl: null, caption: null, order: 1, entityType: 'article', entityId: 'a1' },
+      { url: pub('a.webp'), thumbnailUrl: `${SB}/storage/v1/object/public/images/thumbnails/a.webp`, caption: 'Hram', width: null, height: null, order: 0, entityType: 'article', entityId: 'a1' },
+      { url: pub('b.webp'), thumbnailUrl: null, caption: null, width: null, height: null, order: 1, entityType: 'article', entityId: 'a1' },
     ])
   })
 

@@ -5,6 +5,7 @@ import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import PasskeyLoginButton from '@/components/admin/passkey/PasskeyLoginButton'
 import { markOfferAfterPasswordLogin } from '@/components/admin/passkey/client'
+import { afterLoginPath, isStandalone } from '@/lib/mobile/nav'
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('')
@@ -12,7 +13,7 @@ export default function AdminLoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
-  const goToAdmin = useCallback(() => { router.push('/admin'); router.refresh() }, [router])
+  const goToAdmin = useCallback(() => { router.push(afterLoginPath(window.location.search, isStandalone())); router.refresh() }, [router])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -26,7 +27,7 @@ export default function AdminLoginPage() {
       setLoading(false)
     } else {
       await markOfferAfterPasswordLogin()
-      router.push('/admin')
+      router.push(afterLoginPath(window.location.search, isStandalone()))
     }
   }
 

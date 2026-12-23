@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
+import { attachGallery } from '@/lib/content/gallery.server'
+import { ContentError } from '@/lib/content/errors'
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -21,47 +23,16 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(items)
 }
 
-// Valorile folosite azi de MediaGallery (admin) și de paginile publice.
-const ENTITY_TYPES = new Set(['article', 'saint', 'priest', 'history', 'donatii'])
-const MAX_ITEMS = 100
-
-interface AttachItem { url?: unknown; thumbnailUrl?: unknown; caption?: unknown }
-
-// Legare în bloc a pozelor „în așteptare” (formular nou, salvat abia acum).
-// Adresele trebuie să fie din Storage-ul nostru, ca să nu poată fi legate imagini străine.
+// Legare în bloc a pozelor „în așteptare” (formular nou, salvat abia acum). Validarea e în
+// src/lib/content/gallery.server.ts (comună cu aplicația de pe telefon).
 async function attachMany(body: { items: unknown; entityType?: unknown; entityId?: unknown }) {
-  const { items, entityType, entityId } = body
-  if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) {
-    return NextResponse.json({ error: `items trebuie să conțină între 1 și ${MAX_ITEMS} poze` }, { status: 400 })
+  try {
+    const count = await attachGallery(body.items, body.entityType, body.entityId)
+    return NextResponse.json({ count }, { status: 201 })
+  } catch (err) {
+    if (err instanceof ContentError) return NextResponse.json({ error: err.message }, { status: err.status })
+    throw err
   }
-  if (typeof entityType !== 'string' || !ENTITY_TYPES.has(entityType)) {
-    return NextResponse.json({ error: 'entityType necunoscut' }, { status: 400 })
-  }
-  if (typeof entityId !== 'string' || !entityId.trim()) {
-    return NextResponse.json({ error: 'entityId este obligatoriu' }, { status: 400 })
-  }
-  const supabaseUrl = process.env.SUPABASE_URL
-  if (!supabaseUrl) return NextResponse.json({ error: 'SUPABASE_URL nu este configurat' }, { status: 500 })
-  const prefix = `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/`
-  const isOurs = (v: unknown): v is string => typeof v === 'string' && v.startsWith(prefix) && !v.includes('..')
-
-  const data = []
-  for (const [i, item] of (items as AttachItem[]).entries()) {
-    if (!item || !isOurs(item.url) || (item.thumbnailUrl != null && !isOurs(item.thumbnailUrl))) {
-      return NextResponse.json({ error: `Adresă de imagine nepermisă (poza ${i + 1})` }, { status: 400 })
-    }
-    data.push({
-      url: item.url,
-      thumbnailUrl: (item.thumbnailUrl as string | undefined) || null,
-      caption: typeof item.caption === 'string' && item.caption.trim() ? item.caption.trim() : null,
-      order: i,
-      entityType,
-      entityId,
-    })
-  }
-
-  const { count } = await prisma.mediaItem.createMany({ data })
-  return NextResponse.json({ count }, { status: 201 })
 }
 
 export async function POST(req: NextRequest) {

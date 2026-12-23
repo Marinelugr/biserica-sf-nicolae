@@ -7,7 +7,18 @@ interface GalleryItem {
   url: string
   thumbnailUrl?: string | null
   caption: string | null
+  width?: number | null
+  height?: number | null
 }
+
+/** Raportul lățime/înălțime: din baza de date, altfel măsurat la încărcare, altfel 4:3 până se încarcă. */
+export function galleryRatio(item: Pick<GalleryItem, 'width' | 'height'>, measured?: number): number {
+  const r = item.width && item.height ? item.width / item.height : measured ?? 4 / 3
+  return Math.min(4, Math.max(0.25, r))
+}
+
+/** Înălțimea țintă a rândului (px); rândurile se întind pe toată lățimea fără decupare (vezi .pg-just). */
+const ROW_HEIGHT = 200
 
 interface Props {
   items: GalleryItem[]
@@ -20,6 +31,7 @@ export default function PublicGallery({ items }: Props) {
   const touchStartX = useRef(0)
   const touchStartY = useRef(0)
   const hintShown = useRef(false)
+  const [measured, setMeasured] = useState<Record<string, number>>({})
 
   const open = useCallback((i: number) => {
     setLightbox(i)
@@ -63,39 +75,51 @@ export default function PublicGallery({ items }: Props) {
 
   return (
     <>
-      <div className="pg-grid">
-        {items.map((item, i) => (
-          <button
-            type="button"
-            key={item.id}
-            className="pg-item"
-            onClick={() => open(i)}
-            aria-label={item.caption || `Fotografia ${i + 1}`}
-            style={{ cursor: 'pointer', borderRadius: '14px', overflow: 'hidden', border: '1px solid var(--line)', backgroundColor: 'rgba(10, 18, 44, 0.7)', display: 'block', width: '100%', padding: 0, textAlign: 'left' }}
-          >
-            <img
-              src={item.thumbnailUrl || item.url}
-              alt={item.caption || ''}
-              loading="lazy"
-              style={{ width: '100%', height: 'auto', display: 'block', transition: 'transform 0.25s' }}
-              onMouseEnter={e => { (e.target as HTMLImageElement).style.transform = 'scale(1.04)' }}
-              onMouseLeave={e => { (e.target as HTMLImageElement).style.transform = 'scale(1)' }}
-              onError={e => { const el = e.target as HTMLImageElement; if (item.thumbnailUrl && el.src !== item.url) el.src = item.url }}
-            />
-            {item.caption && (
-              <span style={{ display: 'block', padding: '0.55rem 0.8rem', color: 'var(--mute)', fontSize: '15px', lineHeight: 1.4 }}>
-                {item.caption}
-              </span>
-            )}
-          </button>
-        ))}
+      {/* Rânduri justificate: fiecare poză are lățimea proporțională cu raportul ei (flex-grow), iar înălțimea
+          vine din același raport (padding-bottom): rândul se umple fără goluri și fără decupare. */}
+      <div className="pg-just" data-testid="public-gallery">
+        {items.map((item, i) => {
+          const r = galleryRatio(item, measured[item.id])
+          return (
+            <button
+              type="button"
+              key={item.id}
+              className="pg-item"
+              onClick={() => open(i)}
+              aria-label={item.caption || `Fotografia ${i + 1}`}
+              style={{ flexGrow: r, flexBasis: `${r * ROW_HEIGHT}px`, ['--r' as string]: r }}
+            >
+              <i aria-hidden="true" style={{ display: 'block', paddingBottom: `${100 / r}%` }} />
+              <img
+                src={item.thumbnailUrl || item.url}
+                alt={item.caption || ''}
+                loading="lazy"
+                decoding="async"
+                width={item.width ?? undefined}
+                height={item.height ?? undefined}
+                onLoad={e => {
+                  if (item.width && item.height) return
+                  const el = e.currentTarget
+                  if (el.naturalWidth && el.naturalHeight) setMeasured(m => (m[item.id] ? m : { ...m, [item.id]: el.naturalWidth / el.naturalHeight }))
+                }}
+                onError={e => { const el = e.target as HTMLImageElement; if (item.thumbnailUrl && el.src !== item.url) el.src = item.url }}
+              />
+              {item.caption && <span className="pg-cap">{item.caption}</span>}
+            </button>
+          )
+        })}
+        <span aria-hidden="true" className="pg-fill" />
       </div>
       <style>{`
-        .pg-grid { columns: 3; column-gap: 0.875rem; }
-        .pg-item { break-inside: avoid; margin-bottom: 0.875rem; }
-        .pg-item:hover { border-color: var(--gold-d) !important; }
-        @media (max-width: 640px)  { .pg-grid { columns: 2; } }
-        @media (max-width: 420px)  { .pg-grid { columns: 1; } }
+        .pg-just { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+        .pg-just .pg-item { position: relative; padding: 0; margin: 0; border: 0; cursor: pointer; border-radius: 8px; overflow: hidden; background: rgba(10, 18, 44, 0.7); min-width: 0; }
+        .pg-just .pg-item img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; transition: transform .25s; }
+        .pg-just .pg-item:hover img { transform: scale(1.03); }
+        .pg-just .pg-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+        .pg-just .pg-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.4rem 0.6rem; color: var(--ink); font-size: 14px; line-height: 1.35; text-align: left; background: linear-gradient(transparent, rgba(3, 6, 16, 0.85)); }
+        /* ultimul rând nu se întinde peste măsură (umplutura ia restul) */
+        .pg-just .pg-fill { flex-grow: 999; flex-basis: 0; height: 0; }
+        @media (max-width: 640px) { .pg-just .pg-item { flex-basis: calc(var(--r) * 120px) !important; } .pg-just { gap: 4px; } }
       `}</style>
 
       {lightbox !== null && (

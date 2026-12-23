@@ -368,6 +368,9 @@ model MediaItem {
   order        Int      @default(0)
   entityType   String
   entityId     String
+  /// Dimensiunile pozei (opționale): galeria publică face rânduri justificate fără decupare și fără salturi
+  width        Int?
+  height       Int?
   createdAt    DateTime @default(now())
 
   @@index([entityType, entityId])
@@ -488,4 +491,24 @@ model MediaInboxItem {
 
   @@index([pairingId, createdAt])
   @@index([status, createdAt])
+}
+
+/// Ciornă din aplicația de pe telefon (/admin/mobil). Vezi docs/pwa-mobil.md.
+/// `clientId` e generat în telefon (merge și offline); `rev` crește la fiecare salvare (se păstrează cea mai nouă).
+model MobileDraft {
+  id         String   @id @default(cuid())
+  clientId   String   @unique @db.VarChar(64)
+  userId     String
+  /// stire | articol | rugaciune | acatist | anunt
+  type       String   @db.VarChar(20)
+  title      String   @default("") @db.VarChar(300)
+  /// { text, photos[], coverId, category, scheduleAt, zileAfisare, ... }
+  payload    Json
+  rev        Int      @default(0)
+  /// Postarea editată (Article / LibraryBook / Anunt), dacă ciorna pornește dintr-una existentă
+  targetId   String?  @db.VarChar(64)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, updatedAt])
 }

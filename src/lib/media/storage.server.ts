@@ -83,3 +83,18 @@ export async function readHead(path: string, bytes: number): Promise<{ head: Uin
   const size = range ? Number(range[1]) : Number(res.headers.get('content-length') ?? head.length)
   return { head, size }
 }
+
+/** Descarcă un obiect întreg (folosit la rotirea unei poze). */
+export async function downloadObject(path: string): Promise<Buffer> {
+  const { data, error } = await client().storage.from(BUCKET).download(path)
+  if (error || !data) throw new Error(`download: ${error?.message}`)
+  return Buffer.from(await data.arrayBuffer())
+}
+
+/** Calea din bucket pentru o adresă publică a noastră; null dacă adresa nu e din bucket. */
+export function pathFromPublicUrl(url: string): string | null {
+  const prefix = `${config().url}/storage/v1/object/public/${BUCKET}/`
+  if (!url.startsWith(prefix)) return null
+  const p = decodeURIComponent(url.slice(prefix.length).split('?')[0])
+  return p && !p.includes('..') && !p.startsWith('/') ? p : null
+}

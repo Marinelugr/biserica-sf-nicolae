@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
-import { chisinauLocalToUTC } from '@/lib/chisinauTime'
-import { normalizeSeoKeywords } from '@/lib/seo'
+import { createArticle } from '@/lib/content/articles.server'
+import { ContentError } from '@/lib/content/errors'
 
 export async function GET() {
   const session = await auth()
@@ -16,32 +16,11 @@ export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Neautorizat' }, { status: 401 })
 
-  const { titleRo, slug, category, imageUrl, published, scheduledFor, contentRo, seoKeywords } = await req.json()
-
-  if (!titleRo || !slug) {
-    return NextResponse.json({ error: 'Titlul și slug-ul sunt obligatorii' }, { status: 400 })
-  }
-
   try {
-    const article = await prisma.article.create({
-      data: {
-        titleRo,
-        slug,
-        category: category || null,
-        imageUrl: imageUrl || null,
-        published: !!published,
-        publishedAt: published ? new Date() : null,
-        scheduledFor: scheduledFor ? chisinauLocalToUTC(scheduledFor) : null,
-        contentRo: contentRo || '',
-        seoKeywords: normalizeSeoKeywords(seoKeywords),
-      },
-    })
+    const article = await createArticle(await req.json())
     return NextResponse.json(article, { status: 201 })
   } catch (err) {
-    const e = err as { code?: string }
-    if (e.code === 'P2002') {
-      return NextResponse.json({ error: 'Slug-ul există deja' }, { status: 409 })
-    }
+    if (err instanceof ContentError) return NextResponse.json({ error: err.message }, { status: err.status })
     return NextResponse.json({ error: 'Eroare server' }, { status: 500 })
   }
 }
