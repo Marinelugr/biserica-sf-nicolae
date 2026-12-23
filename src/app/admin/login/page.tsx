@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import PasskeyLoginButton from '@/components/admin/passkey/PasskeyLoginButton'
+import { markOfferAfterPasswordLogin } from '@/components/admin/passkey/client'
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('')
@@ -10,6 +12,7 @@ export default function AdminLoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const goToAdmin = useCallback(() => { router.push('/admin'); router.refresh() }, [router])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -22,6 +25,7 @@ export default function AdminLoginPage() {
       setError('Email sau parolă incorectă.')
       setLoading(false)
     } else {
+      await markOfferAfterPasswordLogin()
       router.push('/admin')
     }
   }
@@ -73,15 +77,17 @@ export default function AdminLoginPage() {
           </div>
         </div>
 
+        <PasskeyLoginButton onSuccess={goToAdmin} />
+
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '1rem' }}>
             <label style={lbl}>Email</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} required style={inp} />
+            <input type="email" autoComplete="username webauthn" value={email} onChange={e => setEmail(e.target.value)} required style={inp} />
           </div>
 
           <div style={{ marginBottom: '1.5rem' }}>
             <label style={lbl}>Parolă</label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)} required style={inp} />
+            <input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required style={inp} />
           </div>
 
           {error && (

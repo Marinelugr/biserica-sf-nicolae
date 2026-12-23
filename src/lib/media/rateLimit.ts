@@ -24,8 +24,12 @@ export class RateLimiter {
   }
 }
 
-/** IP-ul clientului de la LiteSpeed/Passenger. Folosit doar ca cheie în memorie, nu se loghează. */
+/**
+ * IP-ul clientului de la LiteSpeed/Passenger. Folosit doar ca cheie în memorie, nu se loghează.
+ * ULTIMA adresă din X-Forwarded-For e cea scrisă de serverul nostru; cele dinainte le poate trimite oricine
+ * (cu ele limita s-ar ocoli). La fel ca `clientAddress` din src/lib/bible/reportCore.ts.
+ */
 export function clientIp(headers: Headers): string {
-  const fwd = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return fwd || headers.get('x-real-ip') || 'necunoscut'
+  const last = headers.get('x-forwarded-for')?.split(',').map(s => s.trim()).filter(Boolean).pop()
+  return last || headers.get('x-real-ip')?.trim() || 'necunoscut'
 }

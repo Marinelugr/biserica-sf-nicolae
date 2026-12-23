@@ -19,7 +19,46 @@ model User {
   role          String    @default("admin")
   accounts      Account[]
   sessions      Session[]
+  passkeys      Passkey[]
   createdAt     DateTime  @default(now())
+}
+
+/// Passkey (Face ID / amprentă) pentru login în admin. Vezi docs/passkeys.md.
+model Passkey {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// ID-ul credentialului (base64url), unic global
+  credentialId String    @unique
+  /// Cheia publică COSE
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  deviceLabel  String    @db.VarChar(80)
+  /// singleDevice | multiDevice
+  deviceType   String?   @db.VarChar(20)
+  backedUp     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+
+  @@index([userId])
+}
+
+/// Challenge WebAuthn (și tichetul de login de după verificare): doar hash-ul, TTL scurt, de unică folosință.
+model AuthChallenge {
+  id            String    @id @default(cuid())
+  challengeHash String    @unique
+  /// register | login | ticket
+  purpose       String    @db.VarChar(20)
+  userId        String?
+  /// doar la „ticket”: passkey-ul cu care s-a intrat (sesiunea se închide dacă e revocat)
+  passkeyId     String?
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([expiresAt])
 }
 
 model Account {
