@@ -1,4 +1,8 @@
+import type { Metadata } from 'next'
 import AdminMobileNav from '@/components/admin/AdminMobileNav'
+import PasskeyOffer from '@/components/admin/passkey/PasskeyOffer'
+
+export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -16,6 +20,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     >
       <AdminMobileNav />
       {children}
+      <PasskeyOffer />
     </div>
   )
 }
