@@ -6,6 +6,8 @@ Pe telefon intri în `/admin` cu Face ID, fără parolă. **Parola rămâne** me
 
 1. **Activare pe telefon.** Intră cu parola de pe telefon. Jos apare propunerea „🔐 Activează Face ID pe acest dispozitiv?” → **Activează** → confirmă cu Face ID.
    Altfel: meniu → **⚙️ Setări** → *Dispozitive de încredere* → „+ Adaugă acest dispozitiv” (poți scrie un nume).
+   **Reconfirmare:** adăugarea unui dispozitiv cere un login cu parola din ultimele 10 minute; altfel apare câmpul „Confirmă parola”.
+   O sesiune pornită cu Face ID nu poate adăuga alt dispozitiv fără parolă (un telefon furat și deblocat nu poate înrola un passkey nou).
 2. **Login.** Pe `/admin/login` apasă **„🔐 Intră cu Face ID / amprentă”**. Pe iPhone, passkey-ul apare și ca sugestie direct în câmpul de email (autofill).
 3. **Gestiune.** *Setări → Dispozitive de încredere*: listă (când a fost adăugat / folosit), **Redenumește**, **Revocă**.
    Ultima metodă de autentificare a contului nu poate fi revocată (azi contul are mereu parolă, deci orice passkey se poate revoca).
@@ -15,14 +17,15 @@ Pe telefon intri în `/admin` cu Face ID, fără parolă. **Parola rămâne** me
 1. Intră în admin cu **parola** de pe alt dispozitiv.
 2. *Setări → Dispozitive de încredere* → **Revocă** telefonul pierdut.
 3. Efect imediat: passkey-ul nu mai deschide sesiuni noi, **iar sesiunea deja deschisă pe telefonul pierdut (dacă a pornit cu acel passkey) se închide** la următoarea cerere.
-4. Dacă pe telefonul pierdut erai logat **cu parola**, sesiunea aceea nu e legată de passkey: schimbă parola. Ca să închizi *toate* sesiunile, schimbă `AUTH_SECRET`/`NEXTAUTH_SECRET` pe server (toată lumea va trebui să intre din nou).
+4. Dacă pe telefonul pierdut erai logat **cu parola**, sesiunea aceea nu e legată de passkey și **nu se închide** prin revocare sau prin schimbarea parolei (sesiunile sunt JWT fără stare pe server). Ca să o închizi: schimbă `AUTH_SECRET`/`NEXTAUTH_SECRET` pe server (toată lumea va trebui să intre din nou), apoi schimbă parola.
+   Limita e cunoscută: închiderea individuală a sesiunilor cu parolă ar cere o coloană nouă în `User` („sesiuni valide după”), în afara acestei funcții (doar tabele noi).
 5. Passkey-urile sincronizate prin iCloud Keychain / Google Password Manager rămân în contul Apple/Google: revocarea din admin le face inutilizabile pe site, oricare ar fi dispozitivul.
 
 ## Cum funcționează
 
 | Pas | Rută | Detalii |
 | --- | --- | --- |
-| Opțiuni înregistrare | `POST /api/admin/passkey/register/options` | Doar cu sesiune de admin. `authenticatorAttachment: platform`, `residentKey: preferred`, `userVerification: required`, atestare `none` |
+| Opțiuni înregistrare | `POST /api/admin/passkey/register/options` | Doar cu sesiune de admin **și** login cu parola < 10 min sau `{ password }` corect (max 5 încercări / 15 min / utilizator). `authenticatorAttachment: platform`, `residentKey: preferred`, `userVerification: required`, atestare `none` |
 | Verificare înregistrare | `POST /api/admin/passkey/register/verify` | Challenge-ul trebuie să fie al aceluiași utilizator. Se salvează cheia publică COSE, contorul, transporturile |
 | Opțiuni login | `POST /api/auth/passkey/options` | Public, rate limit 20/min/IP. Credential descoperibil (fără nume de utilizator) |
 | Verificare login | `POST /api/auth/passkey/verify` | Public, rate limit 10/min/IP. Verifică semnătura, originea, RP ID, contorul și `userVerified`. Întoarce un **tichet** de unică folosință (60 s) |
@@ -65,6 +68,6 @@ RP ID-ul și originea **nu** se iau niciodată din antetele cererii. **Schimbare
 
 ## Limite
 
-- Rate limit în memorie, per proces (Passenger poate porni 2 → până la 2×).
+- Rate limit în memorie, per proces (Passenger poate porni 2 → până la 2×). Cheia e **ultima** adresă din `X-Forwarded-For` (cea scrisă de LiteSpeed), deci adresele inventate de client nu ocolesc limita; aceeași corecție se aplică și rate limit-ului de la „media de pe telefon”.
 - iPhone: passkey-urile din iCloud Keychain au contorul mereu 0 (normal; verificarea de regresie se aplică doar autentificatoarelor cu contor).
 - Pe un calculator fără autentificator integrat, butonul apare (browserul suportă WebAuthn), dar înregistrarea „platform” nu e posibilă; mesajul explică.

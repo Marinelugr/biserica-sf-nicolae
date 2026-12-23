@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import { RateLimiter, clientIp } from '@/lib/media/rateLimit'
@@ -6,8 +7,12 @@ import { PasskeyError } from './passkey.server'
 // Login public: 20 cereri de opțiuni și 10 verificări pe minut / IP (în memorie, per proces).
 const optionsPerIp = new RateLimiter(20, 60_000)
 const verifyPerIp = new RateLimiter(10, 60_000)
-// Admin: înregistrare/gestiune, mai larg.
+// Admin: înregistrare/gestiune, mai larg; confirmarea parolei, strict.
 const adminPerUser = new RateLimiter(30, 60_000)
+const passwordConfirmPerUser = new RateLimiter(5, 15 * 60_000)
+
+/** Înregistrarea unui passkey cere un login cu parola din ultimele 10 minute sau parola reintrodusă. */
+export const REAUTH_WINDOW_S = 10 * 60
 
 export function limitLogin(kind: 'options' | 'verify', headers: Headers) {
   const ok = (kind === 'options' ? optionsPerIp : verifyPerIp).take(clientIp(headers))
@@ -16,6 +21,29 @@ export function limitLogin(kind: 'options' | 'verify', headers: Headers) {
 
 /** Id-ul utilizatorului din sesiunea de admin (login cu parolă sau passkey); altfel 401. */
 export async function requireAdminUserId(): Promise<string> {
+  return (await requireAdmin()).userId
+}
+
+/**
+ * Reconfirmare înainte de a adăuga un passkey: o sesiune furată (sau un passkey pierdut) nu poate înrola
+ * un passkey nou fără parolă. Trece dacă sesiunea a pornit cu parola acum < 10 min sau dacă parola e corectă.
+ */
+export async function requireRecentPassword(password: unknown): Promise<string> {
+  const { userId, session } = await requireAdmin()
+  const now = Math.floor(Date.now() / 1000)
+  if (session.authMethod === 'password' && typeof session.authAt === 'number' && now - session.authAt < REAUTH_WINDOW_S) return userId
+  if (typeof password !== 'string' || !password) {
+    throw new PasskeyError(403, 'reauth', 'Pentru siguranță, confirmă parola contului ca să adaugi un dispozitiv.')
+  }
+  if (!passwordConfirmPerUser.take(userId)) throw new PasskeyError(429, 'rate', 'Prea multe încercări. Așteaptă 15 minute.')
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } })
+  if (!user?.password || !(await bcrypt.compare(password.slice(0, 200), user.password))) {
+    throw new PasskeyError(403, 'reauth', 'Parola nu este corectă.')
+  }
+  return userId
+}
+
+async function requireAdmin() {
   const session = await auth()
   let id = session?.user?.id
   if (!id && session?.user?.email) {
@@ -23,7 +51,7 @@ export async function requireAdminUserId(): Promise<string> {
   }
   if (!session || !id) throw new PasskeyError(401, 'auth', 'Sesiunea a expirat. Autentifică-te din nou cu parola.')
   if (!adminPerUser.take(id)) throw new PasskeyError(429, 'rate', 'Prea multe încercări. Așteaptă un minut.')
-  return id
+  return { userId: id, session }
 }
 
 export async function readJson(req: Request): Promise<unknown> {

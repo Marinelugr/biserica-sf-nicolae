@@ -9,7 +9,12 @@ const SESSION_MAX_AGE = 30 * 24 * 60 * 60
 
 declare module "next-auth" {
   interface User { role?: string; passkeyId?: string }
-  interface Session { user: { id: string; email: string; name?: string | null; role?: string } }
+  interface Session {
+    user: { id: string; email: string; name?: string | null; role?: string }
+    /** Cum a pornit sesiunea și când (secunde epoch); folosit pentru reconfirmarea la înregistrarea unui passkey. */
+    authMethod?: "password" | "passkey"
+    authAt?: number
+  }
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -65,6 +70,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = (user as { role?: string }).role
         // Sesiune pornită cu passkey: se ține minte care, ca revocarea lui să închidă și sesiunea (telefon pierdut).
         if (user.passkeyId) token.pk = user.passkeyId
+        token.am = user.passkeyId ? "passkey" : "password"
+        token.authAt = Math.floor(Date.now() / 1000)
         return token
       }
       if (typeof token.pk === "string" && !(await isPasskeyActive(token.pk, token.sub))) return null
@@ -75,6 +82,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         (session.user as { role?: string }).role = token.role as string
         if (token.sub) session.user.id = token.sub
       }
+      if (token.am === "password" || token.am === "passkey") session.authMethod = token.am
+      if (typeof token.authAt === "number") session.authAt = token.authAt
       return session
     },
   },

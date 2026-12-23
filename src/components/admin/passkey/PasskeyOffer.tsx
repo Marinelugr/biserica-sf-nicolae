@@ -33,7 +33,11 @@ export default function PasskeyOffer() {
       try { sessionStorage.removeItem(OFFER_FLAG) } catch { /* ignorat */ }
       setText('Gata ✓ Data viitoare intri cu Face ID.')
       setTimeout(() => setHidden(true), 2500)
-    } catch (e) { setText(toMessage(e)) }
+    } catch (e) {
+      setText((e as { code?: string })?.code === 'reauth'
+        ? 'Pentru siguranță, adaugă dispozitivul din ⚙️ Setări → Dispozitive de încredere (cu parola).'
+        : toMessage(e))
+    }
     setBusy(false)
   }
 

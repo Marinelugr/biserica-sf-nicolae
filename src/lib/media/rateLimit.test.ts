@@ -27,8 +27,11 @@ describe('RateLimiter', () => {
     expect((rl as unknown as { hits: Map<string, number[]> }).hits.size).toBeLessThanOrEqual(10)
   })
 
-  it('IP din x-forwarded-for (primul)', () => {
-    expect(clientIp(new Headers({ 'x-forwarded-for': '1.2.3.4, 10.0.0.1' }))).toBe('1.2.3.4')
+  it('IP din x-forwarded-for: ultima adresă (scrisă de serverul nostru), nu cea trimisă de client', () => {
+    expect(clientIp(new Headers({ 'x-forwarded-for': '1.2.3.4, 10.0.0.1' }))).toBe('10.0.0.1')
+    // un client care inventează adrese în față nu-și schimbă cheia de limitare
+    expect(clientIp(new Headers({ 'x-forwarded-for': 'fals-1, 203.0.113.9' }))).toBe(clientIp(new Headers({ 'x-forwarded-for': 'fals-2, 203.0.113.9' })))
+    expect(clientIp(new Headers({ 'x-real-ip': ' 5.6.7.8 ' }))).toBe('5.6.7.8')
     expect(clientIp(new Headers())).toBe('necunoscut')
   })
 })

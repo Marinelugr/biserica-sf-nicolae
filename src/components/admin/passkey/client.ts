@@ -66,9 +66,10 @@ export const api = {
 export type Device = { id: string; deviceLabel: string; createdAt: string; lastUsedAt: string | null; backedUp: boolean }
 
 /** Înregistrează un passkey pentru contul logat. `label` gol = eticheta implicită (din tipul dispozitivului). */
-export async function registerPasskey(label?: string) {
+export async function registerPasskey(label?: string, password?: string) {
   if (!passkeysSupported()) throw new PasskeyClientError('unsupported', MESSAGES.unsupported)
-  const { options } = await post<{ options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('/api/admin/passkey/register/options')
+  // Serverul cere parola doar dacă login-ul cu parola e mai vechi de 10 minute (eroare „reauth”).
+  const { options } = await post<{ options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('/api/admin/passkey/register/options', password ? { password } : {})
   const response = await startRegistration({ optionsJSON: options })
   const { passkey } = await post<{ passkey: { id: string; deviceLabel: string } }>('/api/admin/passkey/register/verify', { response, label })
   try { localStorage.setItem(LOCAL_FLAG, '1') } catch { /* mod privat */ }

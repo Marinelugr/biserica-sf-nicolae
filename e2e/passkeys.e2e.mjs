@@ -274,6 +274,17 @@ try {
   check('autofill condițional (autocomplete="username webauthn") → login fără parolă', new URL(pp.url()).pathname === '/admin' && (await session(pp))?.user?.id === 'u1')
   await pp.evaluate(() => sessionStorage.removeItem('e2e-autofill'))
 
+  // Reconfirmare: o sesiune pornită cu passkey (ex. telefon furat) nu poate înrola alt passkey fără parolă
+  const reg = body => pp.request.post(`${BASE}/api/admin/passkey/register/options`, { data: body })
+  const r0 = await reg({})
+  check('sesiune cu passkey → register/options fără parolă: 403 „reauth”', r0.status() === 403 && (await r0.json()).code === 'reauth')
+  check('… cu parolă greșită: 403', (await reg({ password: 'gresita' })).status() === 403)
+  check('… cu parola corectă: 200', (await reg({ password: ADMIN.password })).status() === 200)
+  await go(pp, `${BASE}/admin/setari`)
+  await pp.getByTestId('passkey-add').click()
+  await pp.getByTestId('passkey-password').waitFor({ timeout: 10000 })
+  check('Setări: din sesiune cu passkey apare „Confirmă parola”', await pp.getByTestId('passkey-password').isVisible())
+
   // ─── 5. Revocare → login refuzat ─────────────────────────────────────────
   step('Telefon pierdut: revocare de pe calculator (parolă), apoi login cu passkey-ul revocat')
   check('telefonul are o sesiune activă (pornită cu passkey)', (await session(pp))?.user?.id === 'u1')
@@ -307,6 +318,7 @@ try {
   for (let i = 0; i < 12; i++) vers.push((await post('/api/auth/passkey/verify', { response: {} }, { 'x-forwarded-for': '192.0.2.78' })).status)
   check('verify: 10/min/IP, apoi 429', vers.slice(0, 10).every(s => s === 400) && vers.slice(10).every(s => s === 429), vers.join(','))
   check('alt IP nu e afectat', (await post('/api/auth/passkey/options', undefined, { 'x-forwarded-for': '192.0.2.79' })).status === 200)
+  check('adresă inventată în fața X-Forwarded-For nu ocolește limita', (await post('/api/auth/passkey/options', undefined, { 'x-forwarded-for': '10.1.2.3, 192.0.2.77' })).status === 429)
 
   // ─── 7. Verificări finale ────────────────────────────────────────────────
   step('Securitate și curățenie')

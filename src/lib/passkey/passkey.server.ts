@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { CHALLENGE_TTL_MS, RP_NAME, cleanLabel, defaultLabel, webAuthnConfig } from './config'
 import { challengeState, consumeChallenge, issueChallenge } from './challenge.server'
 
-export type PasskeyErrorCode = 'auth' | 'expired' | 'invalid' | 'unknown' | 'duplicate' | 'last' | 'notfound' | 'rate' | 'bad-request'
+export type PasskeyErrorCode = 'auth' | 'reauth' | 'expired' | 'invalid' | 'unknown' | 'duplicate' | 'last' | 'notfound' | 'rate' | 'bad-request'
 
 export class PasskeyError extends Error {
   constructor(readonly status: number, readonly code: PasskeyErrorCode, message: string) { super(message) }

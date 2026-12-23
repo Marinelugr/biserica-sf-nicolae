@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { api, registerPasskey, toMessage, usePasskeysSupported, type Device } from './client'
+import { PasskeyClientError, api, registerPasskey, toMessage, usePasskeysSupported, type Device } from './client'
 
 const box: React.CSSProperties = { background: '#110C07', border: '1px solid #2A1A0A', borderRadius: 8, padding: '1.1rem 1.1rem 1.25rem' }
 const btn: React.CSSProperties = { background: 'transparent', border: '1px solid #3A2A12', color: '#D4C8A0', borderRadius: 6, padding: '0.5rem 0.85rem', fontSize: '0.95rem', fontFamily: 'Georgia, serif', cursor: 'pointer' }
@@ -16,6 +16,8 @@ export default function TrustedDevices() {
   const [hasPassword, setHasPassword] = useState(true)
   const supported = usePasskeysSupported()
   const [label, setLabel] = useState('')
+  const [needPassword, setNeedPassword] = useState(false)
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [editing, setEditing] = useState<{ id: string; label: string } | null>(null)
@@ -39,11 +41,16 @@ export default function TrustedDevices() {
   async function add() {
     setBusy(true); setMessage(null)
     try {
-      const p = await registerPasskey(label.trim() || undefined)
+      const p = await registerPasskey(label.trim() || undefined, needPassword ? password : undefined)
       setLabel('')
+      setPassword('')
+      setNeedPassword(false)
       setMessage({ ok: true, text: `„${p.deviceLabel}” a fost adăugat. De acum poți intra cu Face ID / amprentă de pe el.` })
       await load()
-    } catch (e) { setMessage({ ok: false, text: toMessage(e) }) }
+    } catch (e) {
+      if (e instanceof PasskeyClientError && e.code === 'reauth') { setNeedPassword(true); setPassword('') }
+      setMessage({ ok: false, text: toMessage(e) })
+    }
     setBusy(false)
   }
 
@@ -109,8 +116,13 @@ export default function TrustedDevices() {
 
       {supported ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+          {needPassword && (
+            <input type="password" autoComplete="current-password" aria-label="Confirmă parola" placeholder="Confirmă parola contului"
+              data-testid="passkey-password" style={{ ...inp, flex: '1 1 100%' }} value={password} onChange={e => setPassword(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && password) add() }} />
+          )}
           <input aria-label="Nume pentru acest dispozitiv (opțional)" placeholder="Nume (opțional), ex. iPhone-ul meu" style={{ ...inp, flex: '1 1 14rem' }} value={label} maxLength={60} onChange={e => setLabel(e.target.value)} />
-          <button type="button" style={primary} disabled={busy} onClick={add} data-testid="passkey-add">
+          <button type="button" style={primary} disabled={busy || (needPassword && !password)} onClick={add} data-testid="passkey-add">
             {busy ? 'Se așteaptă…' : '+ Adaugă acest dispozitiv'}
           </button>
         </div>
