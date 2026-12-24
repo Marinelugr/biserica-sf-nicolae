@@ -9,7 +9,7 @@ export default function AdminMobileNav() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
 
-  if (pathname === '/admin/login') return null
+  if (pathname === '/admin/login' || pathname.startsWith('/admin/mobil')) return null
 
   return (
     <div className="lg:hidden" style={{ flexShrink: 0 }}>

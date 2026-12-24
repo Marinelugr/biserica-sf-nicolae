@@ -1,3 +1,4 @@
+import { safeAdminNext } from "@/lib/mobile/nav"
 import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
@@ -59,10 +60,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const isLoginPage = nextUrl.pathname === "/admin/login"
 
       if (isLoginPage) {
-        if (isLoggedIn) return Response.redirect(new URL("/admin", nextUrl))
+        if (isLoggedIn) return Response.redirect(new URL(safeAdminNext(nextUrl.searchParams.get("next")) ?? "/admin", nextUrl))
         return true
       }
-      if (!isLoggedIn) return Response.redirect(new URL("/admin/login", nextUrl))
+      if (!isLoggedIn) {
+        // după login se revine la pagina cerută (validată în pagina de login: doar /admin/*)
+        const login = new URL("/admin/login", nextUrl)
+        if (nextUrl.pathname !== "/admin") login.searchParams.set("next", nextUrl.pathname)
+        return Response.redirect(login)
+      }
       return true
     },
     async jwt({ token, user }) {

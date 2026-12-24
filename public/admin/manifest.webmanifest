@@ -1,0 +1,24 @@
+{
+  "id": "/admin/mobil",
+  "name": "Părintele Marin – Admin",
+  "short_name": "PM Admin",
+  "description": "Postează știri, articole, rugăciuni și anunțuri pe parintelemarin.com direct de pe telefon.",
+  "lang": "ro",
+  "dir": "ltr",
+  "start_url": "/admin/mobil",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0D0905",
+  "theme_color": "#0D0905",
+  "categories": ["productivity"],
+  "icons": [
+    { "src": "/admin/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Știre nouă", "url": "/admin/mobil/nou?tip=stire", "icons": [{ "src": "/admin/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Anunț nou", "url": "/admin/mobil/nou?tip=anunt", "icons": [{ "src": "/admin/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

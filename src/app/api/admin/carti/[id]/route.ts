@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
-import { normalizeSeoKeywords } from '@/lib/seo'
+import { updateBook } from '@/lib/content/books.server'
 
 export async function PATCH(
   req: NextRequest,
@@ -10,23 +10,7 @@ export async function PATCH(
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Neautorizat' }, { status: 401 })
   const { id } = await params
-  const { titleRo, type, categoryId, contentRo, author, source, imageUrl, galleryUrls, videoUrl, videoTitle, seoKeywords } = await req.json()
-  const book = await prisma.libraryBook.update({
-    where: { id },
-    data: {
-      titleRo, type,
-      categoryId: categoryId || null,
-      contentRo: contentRo || '',
-      author: author || null,
-      source: source || null,
-      imageUrl: imageUrl || null,
-      galleryUrls: galleryUrls || [],
-      videoUrl: videoUrl || null,
-      videoTitle: videoTitle || null,
-      seoKeywords: normalizeSeoKeywords(seoKeywords),
-    },
-    include: { category: { select: { id: true, name: true, emoji: true, color: true } } },
-  })
+  const book = await updateBook(id, await req.json())
   return NextResponse.json(book)
 }
 

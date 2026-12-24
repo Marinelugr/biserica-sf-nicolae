@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
-import { normalizeSeoKeywords } from '@/lib/seo'
-
-function slugify(text: string) {
-  return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim()
-}
+import { createBook } from '@/lib/content/books.server'
+import { ContentError } from '@/lib/content/errors'
 
 export async function GET() {
   const session = await auth()
@@ -21,31 +17,11 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Neautorizat' }, { status: 401 })
-  const { titleRo, type, categoryId, contentRo, author, source, imageUrl, galleryUrls, videoUrl, videoTitle, seoKeywords } = await req.json()
-  if (!titleRo || !type) return NextResponse.json({ error: 'Titlul și tipul sunt obligatorii' }, { status: 400 })
-
-  let slug = slugify(titleRo)
-  const exists = await prisma.libraryBook.findUnique({ where: { slug } })
-  if (exists) slug = `${slug}-${Date.now()}`
-
   try {
-    const book = await prisma.libraryBook.create({
-      data: {
-        titleRo, slug, type,
-        categoryId: categoryId || null,
-        contentRo: contentRo || '',
-        author: author || null,
-        source: source || null,
-        imageUrl: imageUrl || null,
-        galleryUrls: galleryUrls || [],
-        videoUrl: videoUrl || null,
-        videoTitle: videoTitle || null,
-        seoKeywords: normalizeSeoKeywords(seoKeywords),
-      },
-      include: { category: { select: { id: true, name: true, emoji: true, color: true } } },
-    })
+    const book = await createBook(await req.json())
     return NextResponse.json(book, { status: 201 })
-  } catch {
+  } catch (err) {
+    if (err instanceof ContentError) return NextResponse.json({ error: err.message }, { status: err.status })
     return NextResponse.json({ error: 'Eroare server' }, { status: 500 })
   }
 }
