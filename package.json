@@ -11,6 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
+    "db:seed:programe": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' scripts/seed-programe-rugaciune.ts",
     "db:seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts",
     "db:backfill-video-slugs": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/backfill-video-slugs.ts",
     "db:backfill-saints": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/backfill-saints.ts",

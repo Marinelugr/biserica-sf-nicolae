@@ -28,9 +28,9 @@ const mobileNav = (html: string) => html.slice(html.lastIndexOf('<nav'), html.la
 const biblelink = (html: string, label: string) => [...html.matchAll(/<a\b[^>]*>([^<]+)<\/a>/g)].find(m => m[1] === label)?.[0] ?? ''
 
 const CASES: [Locale, string, string, string[]][] = [
-  ['ro', 'Biblia', '/biblie', ['Cuvântul', 'Video', 'Calendar', 'Biblia', 'Bibliotecă', 'Parohia']],
-  ['en', 'Bible', '/en/bible', ['The Word', 'Video', 'Calendar', 'Bible', 'Library', 'Parish']],
-  ['ru', 'Библия', '/ru/bibliya', ['Слово', 'Видео', 'Календарь', 'Библия', 'Библиотека', 'Приход']],
+  ['ro', 'Biblia', '/biblie', ['Cuvântul', 'Video', 'Calendar', 'Biblia', 'Bibliotecă', 'Rugăciuni', 'Parohia']],
+  ['en', 'Bible', '/en/bible', ['The Word', 'Video', 'Calendar', 'Bible', 'Library', 'Prayers', 'Parish']],
+  ['ru', 'Библия', '/ru/bibliya', ['Слово', 'Видео', 'Календарь', 'Библия', 'Библиотека', 'Молитвы', 'Приход']],
 ]
 
 beforeEach(() => { state.pathname = '/' })

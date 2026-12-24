@@ -4,12 +4,14 @@ const article = vi.fn()
 const book = vi.fn()
 const saint = vi.fn()
 const chapter = vi.fn()
+const program = vi.fn()
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     article: { findMany: (...a: unknown[]) => article(...a) },
     libraryBook: { findMany: (...a: unknown[]) => book(...a) },
     saint: { findMany: (...a: unknown[]) => saint(...a) },
     bibleChapter: { findMany: (...a: unknown[]) => chapter(...a) },
+    prayerProgram: { findMany: (...a: unknown[]) => program(...a) },
   },
 }))
 
@@ -25,6 +27,7 @@ beforeEach(() => {
   book.mockReset().mockResolvedValue([])
   saint.mockReset().mockResolvedValue([{ slug: 'sfant-proba' }])
   chapter.mockReset().mockResolvedValue([{ chapterNum: 3, book: { slug: 'iona' } }])
+  program.mockReset().mockResolvedValue([{ slug: 'spor', updatedAt: new Date('2026-12-24') }])
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -54,6 +57,7 @@ describe('cache-ul sitemap-ului', () => {
     ['cărți', book],
     ['sfinți', saint],
     ['capitole', chapter],
+    ['programe de rugăciune', program],
   ])('o eroare la %s: parțial servit, dar nepăstrat', async (_name, failing) => {
     const healthy = failing.getMockImplementation()
     const sitemap = await load()
@@ -72,5 +76,16 @@ describe('cache-ul sitemap-ului', () => {
     await sitemap()
     await sitemap()
     expect(chapter).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('programele de rugăciune în sitemap', () => {
+  it('lista și fiecare program publicat, doar în română', async () => {
+    const rows = await (await load())()
+    const prog = rows.find(r => r.url === 'https://parintelemarin.com/programe-de-rugaciune/spor')
+    expect(prog).toBeDefined()
+    expect(prog?.alternates).toBeUndefined()
+    expect(urls(rows)).toContain('https://parintelemarin.com/programe-de-rugaciune')
+    expect(program).toHaveBeenCalledWith(expect.objectContaining({ where: { published: true } }))
   })
 })

@@ -2,7 +2,7 @@ import type { Translations } from './ro'
 
 const ru: Translations = {
   nav: {
-    home: 'Главная', bible: 'Библия', calendar: 'Календарь', pascalCalendar: 'Пасхалия', books: 'Библиотека',
+    home: 'Главная', bible: 'Библия', calendar: 'Календарь', pascalCalendar: 'Пасхалия', books: 'Библиотека', prayerPrograms: 'Молитвы',
     churchHistory: 'История Церкви', saintNicholas: 'Святой Николай', priest: 'Священник прихода',
     video: 'Видео', news: 'Новости', shop: 'Магазин', donate: 'Пожертвовать',
     contact: 'Контакты',
@@ -234,7 +234,7 @@ const ru: Translations = {
     pages: {
       about: 'О приходе', bible: 'Священное Писание', books: 'Православная библиотека',
       calendar: 'Богослужебный календарь', history: 'История Церкви', saint: 'Святой Николай',
-      news: 'Новости & Статьи', video: 'Православное видео',
+      news: 'Новости & Статьи', video: 'Православное видео', prayerPrograms: 'Молитвенные правила (на румынском)',
     },
     privacyPolicy: 'Политика конфиденциальности',
   },

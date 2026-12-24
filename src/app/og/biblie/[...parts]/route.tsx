@@ -1,59 +1,13 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { ImageResponse } from 'next/og'
 import { bibleOgText, OG_SIZE, ogSubtitleSize, parseBibleOgParts } from '@/lib/bible/seo'
 import { SITE_HOST } from '@/lib/site'
-
-// Paleta site-ului: --ink, --gold, --bg și gradientul cardurilor din globals.css.
-const INK = '#f4ecda'
-const GOLD = '#e0b84a'
-const BACKGROUND = 'radial-gradient(ellipse 100% 120% at 50% 0%, #17295f 0%, #0a1330 60%, #050a1a 100%)'
-
-// Stema din antet (src/components/layout/Header.tsx), păstrată proporțional la 150 px înălțime.
-const MARK = { file: 'logo-mark.png', width: 73, height: 150 }
-
-const FOOTER_SPACING = 5.6 // 0,2 em la 28 px
-
-// Câte un nume pentru fiecare subset: Satori păstrează un singur font per nume, greutate și stil,
-// iar o glifă negăsită duce la fontul de rezervă, descărcat de @vercel/og de pe rețea.
-const FAMILY: Record<string, string> = { latin: 'Cormorant', 'latin-ext': 'Cormorant Ext', cyrillic: 'Cormorant Cyrillic' }
-const FONT_STACK = Object.values(FAMILY).map(name => `"${name}"`).join(', ')
-const FONT_FILES = [
-  { subset: 'latin', weight: 600, style: 'normal' },
-  { subset: 'latin-ext', weight: 600, style: 'normal' },
-  { subset: 'cyrillic', weight: 600, style: 'normal' },
-  { subset: 'latin', weight: 500, style: 'normal' },
-  { subset: 'latin-ext', weight: 500, style: 'normal' },
-  { subset: 'cyrillic', weight: 500, style: 'normal' },
-  { subset: 'latin', weight: 500, style: 'italic' },
-  { subset: 'cyrillic', weight: 500, style: 'italic' },
-] as const
-
-// Citite o singură dată; în standalone, public/ stă lângă server.js, care face chdir acolo.
-let assets: ReturnType<typeof loadAssets> | undefined
-async function loadAssets() {
-  const pub = (name: string) => readFile(join(process.cwd(), 'public', name))
-  const [mark, ...fonts] = await Promise.all([
-    pub(MARK.file),
-    ...FONT_FILES.map(f => pub(`og/CormorantGaramond-${f.weight}-${f.style}-${f.subset}.ttf`)),
-  ])
-  return {
-    mark: `data:image/png;base64,${mark.toString('base64')}`,
-    fonts: FONT_FILES.map((f, i) => ({ name: FAMILY[f.subset], data: fonts[i], weight: f.weight, style: f.style })),
-  }
-}
-
-/** Un rând centrat, poziționat de sus. */
-function Line({ top, children, style }: { top: number; children: React.ReactNode; style: React.CSSProperties }) {
-  return <div style={{ position: 'absolute', top, left: 0, right: 0, display: 'flex', justifyContent: 'center', ...style }}>{children}</div>
-}
+import { BACKGROUND, FONT_STACK, FOOTER_SPACING, GOLD, INK, Line, MARK, ogAssets } from '@/lib/og/assets.server'
 
 export async function GET(_request: Request, { params }: { params: Promise<{ parts: string[] }> }) {
   const target = parseBibleOgParts((await params).parts)
   if (!target) return new Response('Not found', { status: 404 })
 
-  assets ??= loadAssets()
-  const { mark, fonts } = await assets
+  const { mark, fonts } = await ogAssets()
   const { scripture, bible, subtitle } = bibleOgText(target.locale, target.book, target.chapter)
 
   return new ImageResponse(

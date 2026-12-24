@@ -3,6 +3,7 @@ export const ADMIN_LINKS: { href: string; label: string; exact?: boolean }[] = [
   { href: '/admin', label: '📊 Dashboard', exact: true },
   { href: '/admin/stiri', label: '📰 Știri și articole' },
   { href: '/admin/carti', label: '📖 Bibliotecă' },
+  { href: '/admin/programe-rugaciune', label: '🕯 Programe de rugăciune' },
   { href: '/admin/biblia', label: '✝️ Biblia' },
   { href: '/admin/anunturi', label: '🔔 Anunțuri' },
   { href: '/admin/sfinti', label: '👤 Sfinți' },

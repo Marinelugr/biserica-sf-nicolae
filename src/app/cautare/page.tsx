@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { countLabel } from '@/lib/prayer/meta'
 import Link from 'next/link'
 import { buildAlternates } from '@/lib/i18n/alternates'
 import { getServerT, pageOpenGraph } from '@/lib/i18n/server'
@@ -23,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const CATEGORIES = [
   { key: 'biblie', label: 'Biblie', icon: '📖', href: '/biblie' },
   { key: 'articole', label: 'Articole', icon: '📰', href: '/stiri' },
+  { key: 'programe', label: 'Programe de rugăciune', icon: '🕯️', href: '/programe-de-rugaciune' },
   { key: 'rugaciuni', label: 'Rugăciuni', icon: '🕯️', href: '/carti' },
   { key: 'carti', label: 'Cărți', icon: '📚', href: '/carti' },
   { key: 'sfinti', label: 'Sfinți', icon: '☦', href: '/calendar' },
@@ -115,6 +117,36 @@ async function searchAll(query: string): Promise<Record<string, SearchResult[]>>
     // DB unavailable — return empty
   }
 
+  // Programe de rugăciune: separat, ca o eroare aici să nu golească restul rezultatelor.
+  try {
+    const { prisma } = await import('@/lib/prisma')
+    const words = query.split(/\s+/).filter(w => w.length > 1).slice(0, 8)
+    if (words.length > 0) {
+      const programs = await prisma.prayerProgram.findMany({
+        where: {
+          published: true,
+          AND: words.map(w => ({ OR: [
+            { title: { contains: w, mode: 'insensitive' as const } },
+            { items: { some: { label: { contains: w, mode: 'insensitive' as const } } } },
+          ] })),
+        },
+        select: { slug: true, title: true, durationDays: true, _count: { select: { items: true } } },
+        orderBy: { order: 'asc' },
+        take: 8,
+      })
+      if (programs.length > 0) {
+        results['programe'] = programs.map(p => ({
+          category: 'programe',
+          title: p.title,
+          excerpt: `Program de rugăciune · ${countLabel(p._count.items)} · ${p.durationDays} de zile`,
+          href: `/programe-de-rugaciune/${p.slug}`,
+        }))
+      }
+    }
+  } catch {
+    // tabelul poate lipsi până la migrare
+  }
+
   return results
 }
 
@@ -127,6 +159,7 @@ function getMonthName(month: number): string {
 const categoryMeta: Record<string, { label: string; color: string }> = {
   biblie: { label: 'Biblie', color: 'var(--blue)' },
   articole: { label: 'Articole', color: 'var(--rose)' },
+  programe: { label: 'Programe de rugăciune', color: '#b3a8ff' },
   rugaciuni: { label: 'Rugăciuni', color: 'var(--gold)' },
   carti: { label: 'Cărți', color: 'var(--gold-d)' },
   sfinti: { label: 'Sfinți', color: 'var(--red)' },

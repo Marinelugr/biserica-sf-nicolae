@@ -20,6 +20,7 @@ export default async function Footer() {
     { href: '/despre',             label: t.footer.pages.about },
     { href: '/biblie',             label: t.footer.pages.bible },
     { href: '/carti',              label: t.footer.pages.books },
+    { href: '/programe-de-rugaciune', label: t.footer.pages.prayerPrograms },
     { href: '/calendar',           label: t.footer.pages.calendar },
     { href: '/istoria-bisericii',  label: t.footer.pages.history },
     { href: '/sfantul-nicolae',    label: t.footer.pages.saint },

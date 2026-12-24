@@ -125,6 +125,7 @@ export default function Header() {
     { href: L('/calendar'), label: t.nav.calendar },
     { href: L('/biblie'), label: t.shell.navBible },
     { href: L('/carti'), label: t.nav.books },
+    { href: L('/programe-de-rugaciune'), label: t.nav.prayerPrograms },
   ]
   const parish: NavItem[] = [
     { href: L('/stiri'), label: t.nav.news },
@@ -142,6 +143,7 @@ export default function Header() {
     { href: L('/calendar-pascal'), label: t.nav.pascalCalendar },
     primary[3],
     primary[4],
+    primary[5],
   ]
 
   const donateHref = L('/donatii')
