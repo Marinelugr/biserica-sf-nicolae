@@ -2,7 +2,7 @@ import type { Translations } from './ro'
 
 const en: Translations = {
   nav: {
-    home: 'Home', bible: 'Bible', calendar: 'Calendar', pascalCalendar: 'Paschal Calendar', books: 'Library',
+    home: 'Home', bible: 'Bible', calendar: 'Calendar', pascalCalendar: 'Paschal Calendar', books: 'Library', prayerPrograms: 'Prayers',
     churchHistory: 'Church History', saintNicholas: 'Saint Nicholas', priest: 'Our Parish Priest',
     video: 'Video', news: 'News', shop: 'Shop', donate: 'Donate',
     contact: 'Contact',
@@ -234,7 +234,7 @@ const en: Translations = {
     pages: {
       about: 'About the Parish', bible: 'Holy Scripture', books: 'Orthodox Library',
       calendar: 'Liturgical Calendar', history: 'Church History', saint: 'Saint Nicholas',
-      news: 'News & Articles', video: 'Orthodox Video',
+      news: 'News & Articles', video: 'Orthodox Video', prayerPrograms: 'Prayer programs (Romanian)',
     },
     privacyPolicy: 'Privacy Policy',
   },

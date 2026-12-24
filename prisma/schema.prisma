@@ -96,12 +96,12 @@ model VerificationToken {
 // ─── Biblia Ortodoxă ─────────────────────────────────────────────────────────
 
 model BibleBook {
-  id       String         @id @default(cuid())
-  slug     String         @unique
-  nameRo   String
+  id        String         @id @default(cuid())
+  slug      String         @unique
+  nameRo    String
   testament String
-  orderNum Int
-  chapters BibleChapter[]
+  orderNum  Int
+  chapters  BibleChapter[]
 }
 
 model BibleChapter {
@@ -115,18 +115,18 @@ model BibleChapter {
 }
 
 model BibleVerse {
-  id        String       @id @default(cuid())
-  chapterId String
-  chapter   BibleChapter @relation(fields: [chapterId], references: [id])
-  verseNum  Int
-  textRo    String       @db.Text
+  id          String            @id @default(cuid())
+  chapterId   String
+  chapter     BibleChapter      @relation(fields: [chapterId], references: [id])
+  verseNum    Int
+  textRo      String            @db.Text
   /// textRo prin normalizeForSearch (src/lib/bible/search.ts): căutare fără diacritice
-  textSearch String      @db.Text
+  textSearch  String            @db.Text
   /// Bifa „Revizuit" din Admin. Cititorul public nu citește coloana.
-  reviewed  Boolean      @default(false)
+  reviewed    Boolean           @default(false)
   /// Ultima modificare din Admin (null = neatins). Cititorul public nu citește coloana.
-  editedAt  DateTime?
-  edits     BibleEdit[]
+  editedAt    DateTime?
+  edits       BibleEdit[]
   /// Doar relație, fără coloană. Cititorul public nu o citește.
   reviewItems BibleReviewItem[]
 
@@ -204,14 +204,14 @@ model BibleReportThrottle {
 // ─── Sfinți ──────────────────────────────────────────────────────────────────
 
 model Saint {
-  id        String  @id @default(cuid())
-  month     Int
-  day       Int
-  nameRo    String
-  slug      String  @unique
-  lifeRo    String? @db.Text
-  iconUrl   String?
-  feastType String?
+  id          String  @id @default(cuid())
+  month       Int
+  day         Int
+  nameRo      String
+  slug        String  @unique
+  lifeRo      String? @db.Text
+  iconUrl     String?
+  feastType   String?
   seoKeywords String?
 
   @@index([month, day])
@@ -260,23 +260,25 @@ model BookCategory {
 }
 
 model LibraryBook {
-  id         String        @id @default(cuid())
-  slug       String        @unique
-  titleRo    String
-  type       String
-  categoryId String?
-  category   BookCategory? @relation(fields: [categoryId], references: [id])
-  contentRo  String        @db.Text
-  author       String?
-  source       String?
-  imageUrl     String?
-  galleryUrls  String[]
-  videoUrl     String?
-  videoTitle   String?
-  seoKeywords  String?
-  ordine       Int           @default(0)
-  createdAt    DateTime      @default(now())
-  views        Int           @default(0)
+  id                 String              @id @default(cuid())
+  slug               String              @unique
+  titleRo            String
+  type               String
+  categoryId         String?
+  category           BookCategory?       @relation(fields: [categoryId], references: [id])
+  contentRo          String              @db.Text
+  author             String?
+  source             String?
+  imageUrl           String?
+  galleryUrls        String[]
+  videoUrl           String?
+  videoTitle         String?
+  seoKeywords        String?
+  ordine             Int                 @default(0)
+  createdAt          DateTime            @default(now())
+  views              Int                 @default(0)
+  /// Elementele din „Programe de rugăciune” care trimit la acest text (doar relația; coloana stă în PrayerProgramItem)
+  prayerProgramItems PrayerProgramItem[]
 }
 
 // ─── Program Slujbe ──────────────────────────────────────────────────────────
@@ -379,19 +381,19 @@ model MediaItem {
 // ─── Preot paroh ─────────────────────────────────────────────────────────────
 
 model Priest {
-  id           String  @id @default(cuid())
-  nameRo       String
-  titleRo      String
-  photoUrl     String?
-  bioRo        String? @db.Text
-  ordained     String?
-  parish       String?
-  education    String? @db.Text
-  phone        String?
-  email        String?
-  facebook     String?
-  seoKeywords  String?
-  createdAt    DateTime @default(now())
+  id          String   @id @default(cuid())
+  nameRo      String
+  titleRo     String
+  photoUrl    String?
+  bioRo       String?  @db.Text
+  ordained    String?
+  parish      String?
+  education   String?  @db.Text
+  phone       String?
+  email       String?
+  facebook    String?
+  seoKeywords String?
+  createdAt   DateTime @default(now())
 }
 
 // ─── Donații ──────────────────────────────────────────────────────────────
@@ -410,26 +412,26 @@ model DonationProject {
 // ─── Mesajul Părintelui ──────────────────────────────────────────────────
 
 model PriestMessage {
-  id           String   @id @default(cuid())
-  photoUrl     String?
-  mesajRo      String   @db.Text
-  semnaturaRo  String   @default("Pr. Marin Grigoriță, Parohul Bisericii")
-  active       Boolean  @default(true)
-  updatedAt    DateTime @updatedAt
-  createdAt    DateTime @default(now())
+  id          String   @id @default(cuid())
+  photoUrl    String?
+  mesajRo     String   @db.Text
+  semnaturaRo String   @default("Pr. Marin Grigoriță, Parohul Bisericii")
+  active      Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
 }
 
 // ─── Anunțuri programabile ───────────────────────────────────────────────────
 
 model Anunt {
-  id           String   @id @default(cuid())
-  titlu        String
-  mesaj        String
-  linkArticol  String?
-  dataStart    DateTime @default(now()) @db.Date
-  zileAfisare  Int      @default(7)
-  activ        Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  id          String   @id @default(cuid())
+  titlu       String
+  mesaj       String
+  linkArticol String?
+  dataStart   DateTime @default(now()) @db.Date
+  zileAfisare Int      @default(7)
+  activ       Boolean  @default(true)
+  createdAt   DateTime @default(now())
 
   @@index([activ, dataStart])
 }
@@ -496,19 +498,83 @@ model MediaInboxItem {
 /// Ciornă din aplicația de pe telefon (/admin/mobil). Vezi docs/pwa-mobil.md.
 /// `clientId` e generat în telefon (merge și offline); `rev` crește la fiecare salvare (se păstrează cea mai nouă).
 model MobileDraft {
-  id         String   @id @default(cuid())
-  clientId   String   @unique @db.VarChar(64)
-  userId     String
+  id        String   @id @default(cuid())
+  clientId  String   @unique @db.VarChar(64)
+  userId    String
   /// stire | articol | rugaciune | acatist | anunt
-  type       String   @db.VarChar(20)
-  title      String   @default("") @db.VarChar(300)
+  type      String   @db.VarChar(20)
+  title     String   @default("") @db.VarChar(300)
   /// { text, photos[], coverId, category, scheduleAt, zileAfisare, ... }
-  payload    Json
-  rev        Int      @default(0)
+  payload   Json
+  rev       Int      @default(0)
   /// Postarea editată (Article / LibraryBook / Anunt), dacă ciorna pornește dintr-una existentă
-  targetId   String?  @db.VarChar(64)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  targetId  String?  @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId, updatedAt])
+}
+
+// ─── Programe de rugăciune ───────────────────────────────────────────────────
+// Vezi docs/programe-rugaciune.md. Progresul vizitatorilor NU se ține aici (doar în localStorage).
+
+enum PrayerProgramGroup {
+  SANATATE
+  FAMILIE
+  COPII
+  MUNCA_BANI
+  DUHOVNICESC
+}
+
+enum PrayerItemKind {
+  ACATIST
+  PARACLIS
+  CANON
+  PSALM
+  PSALTIRE
+  RUGACIUNE_ZILNICA
+  POST
+  TAINA
+  PRACTICA
+}
+
+model PrayerProgram {
+  id              String              @id @default(cuid())
+  slug            String              @unique @db.VarChar(120)
+  title           String              @db.VarChar(200)
+  group           PrayerProgramGroup
+  /// Nota de la început (ex. „cu binecuvântarea duhovnicului”); text simplu
+  intro           String?             @db.Text
+  durationDays    Int                 @default(40)
+  /// „Se citește câte un acatist pe zi”
+  acatistRotation Boolean             @default(true)
+  order           Int                 @default(0)
+  published       Boolean             @default(false)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  items           PrayerProgramItem[]
+
+  @@index([published, group, order])
+}
+
+model PrayerProgramItem {
+  id              String         @id @default(cuid())
+  programId       String
+  program         PrayerProgram  @relation(fields: [programId], references: [id], onDelete: Cascade)
+  order           Int            @default(0)
+  kind            PrayerItemKind
+  /// Forma completă, afișată (abrevierile din foaie sunt dezvoltate)
+  label           String         @db.VarChar(300)
+  /// ex. „de 7 ori/zi”, „zilnic”, „seara”
+  frequency       String?        @db.VarChar(120)
+  /// Intră în rotația zilnică de acatiste
+  rotates         Boolean        @default(false)
+  /// Textul din bibliotecă (LibraryBook); null = „De legat”
+  linkedContentId String?
+  linkedContent   LibraryBook?   @relation(fields: [linkedContentId], references: [id], onDelete: SetNull)
+  /// Notă internă (admin), nu se afișează public
+  note            String?        @db.Text
+
+  @@index([programId, order])
+  @@index([linkedContentId])
 }

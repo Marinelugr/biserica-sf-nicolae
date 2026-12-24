@@ -1,0 +1,71 @@
+/* Programe de rugăciune — accent violet al secțiunii „rugaciune” (vezi docs/DESIGN-SECTIUNI.md). */
+:root { --pp-accent: #c9c0ff; --pp-accent-g: #b3a8ff; }
+
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.pp-card-wrap { display: flex; }
+.pp-card { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; padding: 22px; border-top: 3px solid var(--pp-accent-g); }
+.pp-card:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 3px; }
+.pp-card-group { font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--pp-accent); }
+/* Titluri lungi („Copil sănătos / Copil liniștit”): se rup echilibrat, fără tăieturi */
+.pp-card-title, .pp-page .page-head h1 { text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
+.pp-card-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pp-card-meta { margin-top: auto; padding-top: 6px; font-size: 15px; color: var(--mute); }
+.pp-group { scroll-margin-top: 90px; }
+.pp-group-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.pp-input {
+  width: 100%; min-height: 48px; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04); color: var(--ink); font: inherit; font-size: 18px;
+}
+.pp-input:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 2px; border-color: transparent; }
+
+.pp-intro { white-space: pre-line; }
+.pp-notice {
+  display: inline-block; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(179, 168, 255, 0.45);
+  color: var(--pp-accent); font-size: 18px;
+}
+.pp-list { display: flex; flex-direction: column; }
+.pp-item { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.pp-item:last-child { border-bottom: 0; }
+.pp-bullet { flex: 0 0 9px; height: 9px; margin-top: 0.62em; border-radius: 50%; background: var(--gold); }
+.pp-item[data-kind="ACATIST"] .pp-bullet { background: var(--pp-accent-g); }
+.pp-item-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pp-item-label { font-size: 19px; overflow-wrap: anywhere; }
+.pp-link { color: var(--ink); text-decoration: underline; text-decoration-color: rgba(224, 184, 74, 0.5); text-underline-offset: 4px; }
+.pp-link:hover, .pp-link:focus-visible { color: var(--gold); }
+.pp-item-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 15px; color: var(--mute); }
+.pp-freq { color: var(--gold); }
+.pp-rot { color: var(--pp-accent); }
+
+.pp-progress { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.pp-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--pp-accent-g), var(--gold)); }
+.pp-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
+.pp-day {
+  width: 100%; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent;
+  color: var(--mute); font: inherit; font-size: 15px; cursor: pointer;
+}
+.pp-day[data-state="done"] { background: rgba(179, 168, 255, 0.22); border-color: rgba(179, 168, 255, 0.55); color: var(--ink); }
+.pp-day[data-state="today"] { border-color: var(--gold); color: var(--gold); }
+.pp-day[data-state="missed"] { border-style: dashed; }
+.pp-day[data-state="future"] { opacity: 0.45; cursor: default; }
+.pp-day[aria-current="date"] { outline: 2px solid var(--gold); outline-offset: 1px; }
+.pp-day:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 2px; }
+.pp-checks { display: flex; flex-direction: column; gap: 4px; }
+.pp-check { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; cursor: pointer; font-size: 18px; }
+.pp-check input { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 3px; accent-color: #b3a8ff; }
+
+/* Foaia de tipărit: ascunsă pe ecran, singura vizibilă la tipărire */
+.pp-print { display: none; }
+@media print {
+  @page { margin: 18mm 16mm; }
+  body:has(> .pp-print) > *:not(.pp-print) { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  body:has(> .pp-print) { overflow: visible !important; }
+  .pp-print { display: block !important; color: #000; font-family: Georgia, 'Times New Roman', serif; }
+  .pp-print-title { font-size: 34pt; line-height: 1.1; margin: 4mm 0 8mm; text-align: center; font-weight: 700; }
+  .pp-print-site { font-size: 10pt; text-align: center; letter-spacing: 0.12em; text-transform: uppercase; }
+  .pp-print-intro { font-size: 13pt; font-style: italic; text-align: center; margin-bottom: 6mm; white-space: pre-line; }
+  .pp-print ul { list-style: disc; padding-left: 9mm; font-size: 17pt; line-height: 1.5; }
+  .pp-print li { margin: 1.5mm 0; break-inside: avoid; }
+  .pp-print-notice { margin-top: 10mm; font-size: 17pt; font-weight: 700; text-align: center; }
+  .pp-print-url { margin-top: 12mm; font-size: 9pt; text-align: center; color: #444; }
+}

@@ -103,6 +103,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }))
   } catch { complete = false }
 
+  // Programe de rugăciune: conținut doar în română, deci fără variante ru/en.
+  let programRoutes: MetadataRoute.Sitemap = []
+  try {
+    const programs = await prisma.prayerProgram.findMany({
+      where: { published: true },
+      select: { slug: true, updatedAt: true },
+      orderBy: { order: 'asc' },
+    })
+    programRoutes = [
+      { url: `${BASE}/programe-de-rugaciune`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.8 },
+      ...programs.map(p => ({
+        url: `${BASE}/programe-de-rugaciune/${p.slug}`,
+        lastModified: p.updatedAt,
+        changeFrequency: 'monthly' as const,
+        priority: 0.7,
+      })),
+    ]
+  } catch { complete = false }
+
   // Toate capitolele existente în baza de date (o singură interogare); tabele goale → nimic
   const chapters = await listAllChapters()
   if (!chapters) complete = false
@@ -113,7 +132,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     alternates: langAlternates(`/biblie/${c.slug}/${c.chapter}`),
   }))
 
-  const routes = [...staticRoutes, ...articleRoutes, ...bookRoutes, ...saintRoutes, ...bibleRoutes]
+  const routes = [...staticRoutes, ...articleRoutes, ...bookRoutes, ...programRoutes, ...saintRoutes, ...bibleRoutes]
   if (complete) cache.set('sitemap', routes)
   return routes
 }

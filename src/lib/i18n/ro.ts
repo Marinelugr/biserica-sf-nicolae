@@ -1,6 +1,6 @@
 export interface Translations {
   nav: {
-    home: string; bible: string; calendar: string; pascalCalendar: string; books: string
+    home: string; bible: string; calendar: string; pascalCalendar: string; books: string; prayerPrograms: string
     churchHistory: string; saintNicholas: string; priest: string; video: string; news: string; shop: string; donate: string
     contact: string
   }
@@ -126,7 +126,7 @@ export interface Translations {
     phone: string; email: string
     pages: {
       about: string; bible: string; books: string; calendar: string
-      history: string; saint: string; news: string; video: string
+      history: string; saint: string; news: string; video: string; prayerPrograms: string
     }
     privacyPolicy: string
   }
@@ -198,7 +198,7 @@ export interface Translations {
 
 const ro: Translations = {
   nav: {
-    home: 'Acasă', bible: 'Biblie', calendar: 'Calendar', pascalCalendar: 'Calendar Pascal', books: 'Bibliotecă',
+    home: 'Acasă', bible: 'Biblie', calendar: 'Calendar', pascalCalendar: 'Calendar Pascal', books: 'Bibliotecă', prayerPrograms: 'Rugăciuni',
     churchHistory: 'Istoria Bisericii', saintNicholas: 'Sfântul Nicolae', priest: 'Parohul Bisericii',
     video: 'Video', news: 'Știri', shop: 'Magazin', donate: 'Donații',
     contact: 'Contact',
@@ -431,7 +431,7 @@ const ro: Translations = {
     pages: {
       about: 'Despre Parohie', bible: 'Sfânta Scriptură', books: 'Bibliotecă Ortodoxă',
       calendar: 'Calendar Liturgic', history: 'Istoria Bisericii', saint: 'Sfântul Nicolae',
-      news: 'Știri & Articole', video: 'Video Ortodox',
+      news: 'Știri & Articole', video: 'Video Ortodox', prayerPrograms: 'Programe de rugăciune',
     },
     privacyPolicy: 'Politica de confidențialitate',
   },
