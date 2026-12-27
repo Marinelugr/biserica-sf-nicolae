@@ -25,7 +25,7 @@ Pe telefon intri în `/admin` cu Face ID, fără parolă. **Parola rămâne** me
 
 | Pas | Rută | Detalii |
 | --- | --- | --- |
-| Opțiuni înregistrare | `POST /api/admin/passkey/register/options` | Doar cu sesiune de admin **și** login cu parola < 10 min sau `{ password }` corect (max 5 încercări / 15 min / utilizator). `authenticatorAttachment: platform`, `residentKey: preferred`, `userVerification: required`, atestare `none` |
+| Opțiuni înregistrare | `POST /api/admin/passkey/register/options` | Doar cu sesiune de admin **și** login cu parola < 10 min sau `{ password }` corect (5 greșeli, apoi pauză crescătoare: `docs/login-protectie.md`). `authenticatorAttachment: platform`, `residentKey: preferred`, `userVerification: required`, atestare `none` |
 | Verificare înregistrare | `POST /api/admin/passkey/register/verify` | Challenge-ul trebuie să fie al aceluiași utilizator. Se salvează cheia publică COSE, contorul, transporturile |
 | Opțiuni login | `POST /api/auth/passkey/options` | Public, rate limit 20/min/IP. Credential descoperibil (fără nume de utilizator) |
 | Verificare login | `POST /api/auth/passkey/verify` | Public, rate limit 10/min/IP. Verifică semnătura, originea, RP ID, contorul și `userVerified`. Întoarce un **tichet** de unică folosință (60 s) |
@@ -68,6 +68,6 @@ RP ID-ul și originea **nu** se iau niciodată din antetele cererii. **Schimbare
 
 ## Limite
 
-- Rate limit în memorie, per proces (Passenger poate porni 2 → până la 2×). Cheia e **ultima** adresă din `X-Forwarded-For` (cea scrisă de LiteSpeed), deci adresele inventate de client nu ocolesc limita; aceeași corecție se aplică și rate limit-ului de la „media de pe telefon”.
+- Rate limit-ul rutelor de passkey e în memorie (parola are contorul în bază: `docs/login-protectie.md`), per proces (Passenger poate porni 2 → până la 2×). Cheia e **ultima** adresă din `X-Forwarded-For` (cea scrisă de LiteSpeed), deci adresele inventate de client nu ocolesc limita; aceeași corecție se aplică și rate limit-ului de la „media de pe telefon”.
 - iPhone: passkey-urile din iCloud Keychain au contorul mereu 0 (normal; verificarea de regresie se aplică doar autentificatoarelor cu contor).
 - Pe un calculator fără autentificator integrat, butonul apare (browserul suportă WebAuthn), dar înregistrarea „platform” nu e posibilă; mesajul explică.

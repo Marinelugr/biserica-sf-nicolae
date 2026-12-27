@@ -1,12 +1,21 @@
 import { safeAdminNext } from "@/lib/mobile/nav"
-import NextAuth from "next-auth"
+import NextAuth, { CredentialsSignin } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
-import bcrypt from "bcryptjs"
-import { prisma } from "@/lib/prisma"
+import { loginWithPassword } from "@/lib/login/guard.server"
+import { blockedCode, minutesLeft } from "@/lib/login/policy"
+import { RateLimiter, clientIp } from "@/lib/media/rateLimit"
 import { isPasskeyActive, redeemLoginTicket } from "@/lib/passkey/passkey.server"
 
 /** Durata sesiunii (JWT în cookie httpOnly): 30 de zile, prelungită la folosire (updateAge). */
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60
+
+/** Același mesaj indiferent dacă emailul are cont: spune doar cât mai durează pauza. */
+class LoginBlocked extends CredentialsSignin {
+  constructor(minutes: number) { super(); this.code = blockedCode(minutes) }
+}
+
+/** Tichetele de passkey nu se pot ghici; limita ține doar baza departe de un val de cereri. */
+const ticketsPerIp = new RateLimiter(20, 60_000)
 
 declare module "next-auth" {
   interface User { role?: string; passkeyId?: string }
@@ -25,19 +34,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Parolă", type: "password" },
       },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null
-
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
-        })
-
-        if (!user?.password) return null
-
-        const valid = await bcrypt.compare(credentials.password as string, user.password)
-        if (!valid) return null
-
-        return { id: user.id, email: user.email, name: user.name, role: user.role }
+      // Limite per cont și per IP, timp constant, jurnal: docs/login-protectie.md
+      async authorize(credentials, request) {
+        const r = await loginWithPassword(credentials?.email, credentials?.password, clientIp(request.headers))
+        if (r.status === "ok") return r.value
+        if (r.until) throw new LoginBlocked(minutesLeft(r.until))
+        return null
       },
     }),
     // Login cu passkey (Face ID / amprentă): /api/auth/passkey/verify verifică semnătura WebAuthn și dă un
@@ -46,7 +48,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       id: "passkey",
       name: "Passkey",
       credentials: { ticket: { type: "text" } },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
+        if (!ticketsPerIp.take(clientIp(request.headers))) return null
         const user = await redeemLoginTicket(credentials?.ticket)
         return user ? { id: user.id, email: user.email, name: user.name, role: user.role, passkeyId: user.passkeyId } : null
       },

@@ -16,6 +16,9 @@ export class RateLimiter {
     return true
   }
 
+  /** Uită cheia (ex. după o parolă corectă). */
+  clear(key: string) { this.hits.delete(key) }
+
   private prune(now: number) {
     const from = now - this.windowMs
     for (const [k, list] of this.hits) if (!list.some(t => t > from)) this.hits.delete(k)

@@ -106,7 +106,7 @@ async function run(P, browser) {
   check('fără sesiune → login', new URL(page.url()).pathname === '/admin/login')
   const login = async pass => { await page.fill('input[type=email]', `${P.id}@exemplu.md`); await page.fill('input[type=password]', pass); await page.press('input[type=password]', 'Enter') }
   quiet = true
-  await login('gresita'); await page.getByText('Email sau parolă incorectă.').waitFor()
+  await login('gresita'); await page.getByText('Date incorecte.').waitFor()
   quiet = false
   await login(PASS); await page.waitForURL('**/admin/mobil'); await id('new-stire').waitFor()
   check('parolă greșită → mesaj; corectă → direct în aplicație', true)

@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 export async function POST(req: Request) {
   try {
     const body = req.headers.get('content-length') === '0' || !req.headers.get('content-type') ? null : await readJson(req)
-    const userId = await requireRecentPassword((body as { password?: unknown } | null)?.password)
+    const userId = await requireRecentPassword((body as { password?: unknown } | null)?.password, req.headers)
     return Response.json(await registrationOptions(userId, req.headers.get('user-agent')), { headers: NO_STORE })
   } catch (e) { return passkeyErrorResponse(e) }
 }
