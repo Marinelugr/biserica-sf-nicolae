@@ -49,7 +49,7 @@ const DB_URL = `postgresql://postgres:postgres@127.0.0.1:${DB_PORT}/postgres?ssl
 const web = spawn('node_modules/.bin/next', ['start', '-p', String(WEB_PORT)], {
   env: {
     ...process.env, DATABASE_URL: DB_URL, DIRECT_URL: DB_URL, AUTH_SECRET: SECRET, NEXTAUTH_SECRET: SECRET, AUTH_URL: BASE, NEXTAUTH_URL: BASE, AUTH_TRUST_HOST: 'true',
-    NODE_ENV: 'production', SUPABASE_URL: storage.url, SUPABASE_SERVICE_ROLE_KEY: KEY, WEBAUTHN_ORIGIN: BASE, WEBAUTHN_RP_ID: 'localhost',
+    NODE_ENV: 'production', SUPABASE_URL: storage.url, SUPABASE_SERVICE_ROLE_KEY: KEY, WEBAUTHN_ORIGIN: BASE, WEBAUTHN_RP_ID: 'localhost', MEDIA_ORIGINALS_DIR: path.join(TMP, 'originale'),
     NODE_OPTIONS: `--require ${path.resolve('e2e/pwa-mobil/pg-single-connection.cjs')}`,
   }, stdio: ['ignore', 'pipe', 'pipe'],
 })

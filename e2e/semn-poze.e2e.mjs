@@ -251,6 +251,7 @@ try {
   await sleep(600)
   await phone.getByTestId('next').click()
   await phone.getByTestId('publish-now').click()
+  await phone.getByTestId('confirm-publish').click()
   await phone.getByTestId('publish-result').waitFor({ timeout: 30000 })
   const mob = (await q(`SELECT id, slug, "imageUrl" FROM "Article" WHERE "titleRo"='Hram de pe telefon'`))[0]
   const mobItems = await items(mob.id)

@@ -309,6 +309,8 @@ try {
   o = await photoNames(pp)
   check('buton ↑ o readuce', o[0] === expectedOrder[0])
   // reordonare prin tragere (touch/pointer) de mâner
+  // în mijlocul ecranului: lângă margini, lista se derulează singură în timpul tragerii
+  await pp.getByTestId('photo').nth(2).evaluate(e => e.scrollIntoView({ block: 'center' }))
   const h0 = await pp.getByTestId('photo').nth(0).getByTestId('drag-handle').boundingBox()
   const r3 = await pp.getByTestId('photo').nth(3).boundingBox()
   await pp.mouse.move(h0.x + h0.width / 2, h0.y + h0.height / 2)
