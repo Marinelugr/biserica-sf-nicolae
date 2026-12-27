@@ -10,13 +10,13 @@ export const btn: React.CSSProperties = { backgroundColor: C.red, color: C.ink, 
 export const ghost: React.CSSProperties = { backgroundColor: 'transparent', color: C.mute, border: `1px solid ${C.line}`, borderRadius: 6, padding: '0.5rem 0.9rem', fontFamily: 'Georgia, serif', fontSize: 15, cursor: 'pointer', minHeight: 44 }
 export const card: React.CSSProperties = { backgroundColor: C.panel, border: `1px solid ${C.line}`, borderRadius: 10, padding: '1rem' }
 
-export function AdminFrame({ crumbs, children }: { crumbs: { href?: string; label: string }[]; children: React.ReactNode }) {
+export function AdminFrame({ crumbs, title = 'Programe de rugăciune', children }: { crumbs: { href?: string; label: string }[]; title?: string; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', minHeight: '100%', backgroundColor: C.bg }}>
       <AdminSidebar />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <header style={{ backgroundColor: '#0A0704', borderBottom: '1px solid #1E1208', padding: '0.875rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span style={{ color: C.gold, fontSize: '1rem', fontFamily: 'Georgia, serif' }}>☦ Admin — Programe de rugăciune</span>
+          <span style={{ color: C.gold, fontSize: '1rem', fontFamily: 'Georgia, serif' }}>☦ Admin — {title}</span>
           <AdminSignOutButton />
         </header>
         <nav aria-label="Breadcrumb" style={{ backgroundColor: '#0A0704', borderBottom: '1px solid #1A1008', padding: '0.4rem 1rem', display: 'flex', gap: 8, flexWrap: 'wrap', fontFamily: 'Georgia, serif', fontSize: 14 }}>

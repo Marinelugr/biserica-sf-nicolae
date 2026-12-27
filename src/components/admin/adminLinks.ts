@@ -14,6 +14,7 @@ export const ADMIN_LINKS: { href: string; label: string; exact?: boolean }[] = [
   { href: '/admin/video', label: '🎬 Video' },
   { href: '/admin/telefon', label: '📱 De pe telefon' },
   { href: '/admin/mobil', label: '📲 Postează de pe telefon' },
+  { href: '/admin/calendar-social', label: '🗓 Calendarul zilei (Telegram, Facebook)' },
   { href: '/admin/magazin', label: '🛒 Magazin' },
   { href: '/admin/donatii', label: '💰 Donații' },
   { href: '/admin/contact', label: '📞 Contact' },
