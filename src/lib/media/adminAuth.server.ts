@@ -1,10 +1,13 @@
 import { auth } from '@/auth'
+import { CSRF_MESSAGE, isSameOrigin, needsOriginCheck } from '@/lib/sameOrigin'
 import { MediaError } from './inbox.server'
 
-export async function requireAdminId(): Promise<string> {
+/** Cu `req`: acțiunile (nu GET) trebuie să vină din paginile noastre (CSRF). */
+export async function requireAdminId(req?: Request): Promise<string> {
   const session = await auth()
   const id = session?.user?.id ?? (session?.user as { email?: string } | undefined)?.email
   if (!session || !id) throw new MediaError(401, 'Sesiunea a expirat. Autentifică-te din nou.', 'auth')
+  if (req && needsOriginCheck(req.method) && !isSameOrigin(req.headers)) throw new MediaError(403, CSRF_MESSAGE, 'csrf')
   return id
 }
 

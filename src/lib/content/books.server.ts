@@ -29,12 +29,12 @@ function bookData(input: BookInput) {
   }
 }
 
-export async function createBook(input: BookInput) {
+export async function createBook(input: BookInput, opts: { id?: string } = {}) {
   if (!input.titleRo || !input.type) throw new ContentError(400, 'Titlul și tipul sunt obligatorii')
   let slug = slugifyTitle(str(input.titleRo))
   const exists = await prisma.libraryBook.findUnique({ where: { slug } })
   if (exists) slug = `${slug}-${Date.now()}`
-  return prisma.libraryBook.create({ data: { ...bookData(input), slug }, include: BOOK_INCLUDE })
+  return prisma.libraryBook.create({ data: { ...bookData(input), slug, ...(opts.id ? { id: opts.id } : {}) }, include: BOOK_INCLUDE })
 }
 
 export async function updateBook(id: string, input: BookInput) {

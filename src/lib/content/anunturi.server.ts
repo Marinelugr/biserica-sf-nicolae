@@ -15,7 +15,7 @@ export function parseDateOnly(input: unknown): Date | null {
 
 export interface AnuntInput { titlu?: unknown; mesaj?: unknown; zileAfisare?: unknown; dataStart?: unknown; linkArticol?: unknown; activ?: unknown }
 
-export async function createAnunt(body: AnuntInput) {
+export async function createAnunt(body: AnuntInput, opts: { id?: string } = {}) {
   const titlu = typeof body.titlu === 'string' ? body.titlu.trim() : ''
   const mesaj = typeof body.mesaj === 'string' ? body.mesaj.trim() : ''
   const zileAfisare = Number(body.zileAfisare)
@@ -27,7 +27,7 @@ export async function createAnunt(body: AnuntInput) {
   if (linkRaw && !isValidHttpUrl(linkRaw)) throw new ContentError(400, 'Linkul articolului trebuie să fie un URL valid (http:// sau https://)')
 
   return prisma.anunt.create({
-    data: { titlu, mesaj, linkArticol: linkRaw || null, dataStart, zileAfisare: Math.round(zileAfisare), activ: body.activ === undefined ? true : !!body.activ },
+    data: { ...(opts.id ? { id: opts.id } : {}), titlu, mesaj, linkArticol: linkRaw || null, dataStart, zileAfisare: Math.round(zileAfisare), activ: body.activ === undefined ? true : !!body.activ },
   })
 }
 

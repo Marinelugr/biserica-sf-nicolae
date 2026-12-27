@@ -56,6 +56,24 @@ export async function attachGallery(items: unknown, entityType: unknown, entityI
   return count
 }
 
+/**
+ * Adaugă poze la sfârșitul unei galerii existente. Pozele deja legate (aceeași adresă) se sar, iar id-urile fixe
+ * (`ids[i]`) fac ca o trimitere reluată să nu dubleze nimic.
+ */
+export async function appendGallery(items: { url: string }[], entityType: string, entityId: string, opts: { max: number; ids: string[] }) {
+  const existing = await prisma.mediaItem.findMany({ where: { entityType, entityId }, select: { url: true, order: true } })
+  const have = new Set(existing.map(m => m.url))
+  const fresh = items.map((item, i) => ({ item, id: opts.ids[i] })).filter(x => !have.has(x.item.url))
+  if (!fresh.length) return 0
+  if (existing.length + fresh.length > opts.max) {
+    throw new ContentError(400, `Galeria are ${existing.length} poze din cel mult ${opts.max}: mai încap ${Math.max(0, opts.max - existing.length)}. Scoate din pozele alese sau șterge din galerie, din admin-ul complet.`)
+  }
+  const start = existing.reduce((m, x) => Math.max(m, x.order + 1), 0)
+  const data = galleryRows(fresh.map(x => x.item), entityType, entityId).map((row, i) => ({ ...row, id: fresh[i].id, order: start + i }))
+  const { count } = await prisma.mediaItem.createMany({ data, skipDuplicates: true })
+  return count
+}
+
 /** Înlocuiește galeria unei entități cu lista dată (ordine nouă, poze scoase/adăugate), într-o tranzacție. */
 export async function replaceGallery(items: unknown[], entityType: string, entityId: string) {
   const existing = await prisma.mediaItem.findMany({ where: { entityType, entityId }, select: { url: true, thumbnailUrl: true } })

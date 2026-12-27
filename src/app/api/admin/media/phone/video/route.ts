@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 
 export async function POST(req: Request) {
   try {
-    const userId = await requireAdminId()
+    const userId = await requireAdminId(req)
     return await handleVideo(req, { pairingId: null, userId })
   } catch (err) {
     return errorResponse(err, 'media-admin-phone')

@@ -161,6 +161,10 @@ async function newDraft(page, type) {
   await page.getByTestId('title').waitFor()
   return new URL(page.url()).searchParams.get('ciorna')
 }
+async function publishNow(page) {
+  await page.getByTestId('publish-now').click()
+  await page.getByTestId('confirm-publish').click()
+}
 async function typeTitleText(page, title, text) {
   await page.getByTestId('title').fill(title)
   await page.getByTestId('text').fill(text)
@@ -342,7 +346,7 @@ try {
   check('previzualizare: titlu, text formatat, galerie justificată', (await pp.getByTestId('preview').locator('h2', { hasText: 'Slujba' }).count()) === 1
     && (await pp.getByTestId('preview').locator('strong', { hasText: 'mulți' }).count()) === 1 && (await pp.getByTestId('preview').getByTestId('public-gallery').locator('button').count()) === 59)
   await shot(pp, '04-previzualizare')
-  await pp.getByTestId('publish-now').click()
+  await publishNow(pp)
   await pp.getByTestId('publish-result').waitFor({ timeout: 30000 })
   check('Publică acum → „Publicat pe site”', (await pp.getByTestId('publish-result').getAttribute('data-status')) === 'publicat')
   const art = (await q(`SELECT id, slug, "titleRo", "contentRo", published, "publishedAt", "imageUrl", category FROM "Article" WHERE "titleRo" LIKE 'Hramul%'`))[0]
@@ -440,12 +444,12 @@ try {
   await op.getByTestId('text').waitFor({ timeout: 15000 })
   check('reluare de pe alt dispozitiv: titlu și text din baza de date', (await op.getByTestId('title').inputValue()) === 'Cuvânt la Nașterea Domnului' && (await op.getByTestId('text').inputValue()).endsWith('Ultima frază.'))
   // o versiune veche nu o suprascrie pe una nouă
-  const stale = await pp.request.put(`${BASE}/api/admin/mobil/drafts/${c2}`, { data: { type: 'articol', title: 'VECHI', payload: { text: 'x' }, rev: 1 } })
+  const stale = await pp.request.put(`${BASE}/api/admin/mobil/drafts/${c2}`, { headers: { origin: BASE }, data: { type: 'articol', title: 'VECHI', payload: { text: 'x' }, rev: 1 } })
   check('ciornă veche (rev mai mic) nu suprascrie una nouă', (await stale.json()).saved === false && (await q(`SELECT title FROM "MobileDraft" WHERE "clientId"=$1`, c2))[0].title === 'Cuvânt la Nașterea Domnului')
   await other.close()
   await pp.getByTestId('next').click() // pozele (fără)
   await pp.getByTestId('next').click()
-  await pp.getByTestId('publish-now').click()
+  await publishNow(pp)
   await pp.getByTestId('publish-result').waitFor({ timeout: 30000 })
   const longArt = (await q(`SELECT "contentRo" FROM "Article" WHERE "titleRo"='Cuvânt la Nașterea Domnului'`))[0]
   check('articol lung publicat: 500 de paragrafe', (longArt?.contentRo.match(/<p>/g) ?? []).length === 500)
@@ -465,7 +469,7 @@ try {
   const sch = (await q(`SELECT slug, published, "scheduledFor"::text AS at FROM "Article" WHERE "titleRo"='Program de Bobotează'`))[0]
   check('în bază: published + scheduledFor = 06.01.2030 08:00 ora Chișinăului (06:00 UTC)', sch?.published && sch.at === '2030-01-06 06:00:00', sch?.at)
   check('programat: încă nu apare public (404)', (await fetch(`${API}/stiri/${sch.slug}`)).status === 404)
-  const past = await pp.request.post(`${BASE}/api/admin/mobil/publish`, { data: { action: 'schedule', draft: { clientId: 'mPastXXXXXX1', type: 'stire', title: 'Trecut', payload: { text: 'x', scheduleAt: '2020-01-01T10:00' }, rev: 1 } } })
+  const past = await pp.request.post(`${BASE}/api/admin/mobil/publish`, { headers: { origin: BASE }, data: { action: 'schedule', draft: { clientId: 'mPastXXXXXX1', type: 'stire', title: 'Trecut', payload: { text: 'x', scheduleAt: '2020-01-01T10:00' }, rev: 1 } } })
   check('programare în trecut → 400 cu mesaj în română', past.status() === 400 && /viitor/.test((await past.json()).error))
 
   // ─── 7. Listă + depublicare + editare rapidă ──────────────────────────────
@@ -489,7 +493,7 @@ try {
   await pp.getByTestId('title').fill('Articol existent (editat de pe telefon)')
   await pp.getByTestId('next').click()
   await pp.getByTestId('next').click()
-  await pp.getByTestId('publish-now').click()
+  await publishNow(pp)
   await pp.getByTestId('publish-result').waitFor({ timeout: 30000 })
   const a0 = (await q(`SELECT slug, "titleRo", "contentRo" FROM "Article" WHERE id='a0'`))[0]
   check('editare rapidă: titlu nou, același slug, textul și linkul păstrate', a0.titleRo === 'Articol existent (editat de pe telefon)' && a0.slug === 'existent' && a0.contentRo.includes('<a href="https://exemplu.md">'))
@@ -506,7 +510,7 @@ try {
   await pp.waitForFunction(() => document.querySelector('[data-testid="sync-chip"]')?.dataset.state === 'offline', null, { timeout: 10000 })
   check('indicator: „Fără internet – salvat în telefon”', /Fără internet/.test(await pp.getByTestId('sync-chip').innerText()))
   await pp.getByTestId('next').click()
-  await pp.getByTestId('publish-now').click()
+  await publishNow(pp)
   await pp.getByTestId('pending-action').waitFor()
   check('Publică offline → „se va publica automat când revine conexiunea”', /când revine conexiunea/.test(await pp.getByTestId('pending-action').innerText()))
   await shot(pp, '06-offline')
@@ -550,7 +554,7 @@ try {
   void c4
   const bad = new FormData()
   bad.append('file', new Blob([fs.readFileSync(junk)], { type: 'image/jpeg' }), 'rau.jpg')
-  const badRes = await pp.request.post(`${BASE}/api/admin/media/phone/upload`, { multipart: { file: { name: 'rau.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(junk) } } })
+  const badRes = await pp.request.post(`${BASE}/api/admin/media/phone/upload`, { headers: { origin: BASE }, multipart: { file: { name: 'rau.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(junk) } } })
   check('API: .jpg care nu e imagine → 415 cu mesaj în română', badRes.status() === 415 && /Tip de fișier neacceptat/.test((await badRes.json()).error))
   await newDraft(pp, 'stire')
   await pp.getByTestId('next').click()
@@ -558,11 +562,11 @@ try {
   await pp.waitForFunction(() => document.querySelector('[data-testid="photo"]')?.dataset.status === 'error', null, { timeout: 20000 })
   check('UI: .jpg invalid → marcat cu eroare + „Reîncearcă”', (await pp.getByTestId('retry').count()) === 1)
   await pp.getByTestId('photo').first().getByTestId('remove').click()
-  const rot = await pp.request.post(`${BASE}/api/admin/mobil/rotate`, { data: { url: 'https://evil.example/x.jpg' } })
+  const rot = await pp.request.post(`${BASE}/api/admin/mobil/rotate`, { headers: { origin: BASE }, data: { url: 'https://evil.example/x.jpg' } })
   check('rotire: adresă din afara Storage-ului → 400', rot.status() === 400)
-  const pubBad = await pp.request.post(`${BASE}/api/admin/mobil/publish`, { data: { action: 'publish', draft: { clientId: 'mBadUrlXXXX1', type: 'stire', title: 'X', payload: { text: 'x', photos: [{ id: 'p', url: 'https://evil.example/a.jpg' }] }, rev: 1 } } })
+  const pubBad = await pp.request.post(`${BASE}/api/admin/mobil/publish`, { headers: { origin: BASE }, data: { action: 'publish', draft: { clientId: 'mBadUrlXXXX1', type: 'stire', title: 'X', payload: { text: 'x', photos: [{ id: 'p', url: 'https://evil.example/a.jpg' }] }, rev: 1 } } })
   check('publicare cu poză din afara Storage-ului → 400', pubBad.status() === 400)
-  const xss = await pp.request.post(`${BASE}/api/admin/mobil/publish`, { data: { action: 'publish', draft: { clientId: 'mXssXXXXXXX1', type: 'stire', title: 'Test <b>', payload: { text: '<img src=x onerror=alert(1)>' }, rev: 1 } } })
+  const xss = await pp.request.post(`${BASE}/api/admin/mobil/publish`, { headers: { origin: BASE }, data: { action: 'publish', draft: { clientId: 'mXssXXXXXXX1', type: 'stire', title: 'Test <b>', payload: { text: '<img src=x onerror=alert(1)>' }, rev: 1 } } })
   const xa = (await q(`SELECT "contentRo" FROM "Article" WHERE id=$1`, (await xss.json()).id))[0]
   check('textul de pe telefon e scăpat (fără HTML injectat)', xa.contentRo === '<p>&lt;img src=x onerror=alert(1)&gt;</p>')
 
@@ -571,13 +575,14 @@ try {
   const cached = await pp.evaluate(async () => {
     const out = []
     for (const k of await caches.keys()) for (const req of await (await caches.open(k)).keys()) out.push({ cache: k, url: req.url })
-    const shell = await caches.match(`${location.origin}/admin/mobil`)
+    const shell = await caches.match(`${location.origin}/m/aplicatie`)
     return { out, shellHtml: shell ? await shell.text() : '' }
   })
   const paths = cached.out.map(c => new URL(c.url).pathname)
   check('cache: niciun răspuns /api/', !paths.some(p => p.startsWith('/api/')), String(paths.filter(p => p.startsWith('/api/')).length))
-  check('cache: doar /admin/mobil(/nou, /instaleaza) și /_next/static', paths.every(p => /^\/admin\/mobil(\/nou|\/instaleaza)?$/.test(p) || p.startsWith('/_next/static/')), paths.filter(p => !/^\/admin\/mobil|^\/_next\/static/.test(p)).slice(0, 3).join(','))
-  check('cache: alte pagini de admin nu sunt în cache', !paths.some(p => /^\/admin\/(stiri|setari|login)|^\/admin$/.test(p)))
+  const publicOnly = p => ['/m/aplicatie', '/admin/offline.html', '/logo.png'].includes(p) || p.startsWith('/admin/icons/') || p.startsWith('/_next/static/')
+  check('cache: doar fișiere publice (schelet, „Ești offline”, iconițe, /_next/static)', paths.length > 5 && paths.every(publicOnly), paths.filter(p => !publicOnly(p)).slice(0, 3).join(','))
+  check('cache: alte pagini de admin nu sunt în cache', !paths.some(p => /^\/admin(\/(mobil|stiri|setari|login)|$)/.test(p)))
   check('scheletul din cache nu conține date (email, titluri de postări)', !!cached.shellHtml && !cached.shellHtml.includes(ADMIN.email) && !cached.shellHtml.includes('Hramul') && !cached.shellHtml.includes('Bobotează'))
   const apiHdr = await pp.request.get(`${BASE}/api/admin/mobil/posts`)
   check('răspunsurile API: Cache-Control no-store, private', /no-store/.test(apiHdr.headers()['cache-control'] ?? ''))
@@ -619,14 +624,14 @@ try {
   await newDraft(pp, 'rugaciune')
   await typeTitleText(pp, 'Rugăciune pentru călători', 'Doamne Iisuse Hristoase…')
   await pp.getByTestId('next').click(); await pp.getByTestId('next').click()
-  await pp.getByTestId('publish-now').click()
+  await publishNow(pp)
   await pp.getByTestId('publish-result').waitFor({ timeout: 30000 })
   const rb = (await q(`SELECT type, slug FROM "LibraryBook" WHERE "titleRo"='Rugăciune pentru călători'`))[0]
   check('rugăciune de pe telefon → Bibliotecă (RUGACIUNE), pagina publică 200', rb?.type === 'RUGACIUNE' && (await fetch(`${API}/carti/${rb.slug}`)).status === 200)
   await newDraft(pp, 'anunt')
   await typeTitleText(pp, 'Spovedanie sâmbătă', 'Sâmbătă de la ora 16.')
   await pp.getByTestId('next').click()
-  await pp.getByTestId('publish-now').click()
+  await publishNow(pp)
   await pp.getByTestId('publish-result').waitFor({ timeout: 30000 })
   const an = (await q(`SELECT activ, "zileAfisare" FROM "Anunt" WHERE titlu='Spovedanie sâmbătă'`))[0]
   check('anunț de pe telefon → activ, 7 zile', an?.activ === true && an.zileAfisare === 7)

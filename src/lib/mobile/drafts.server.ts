@@ -11,7 +11,7 @@ export async function listDrafts(userId: string) {
   const rows = await prisma.mobileDraft.findMany({ where: { userId }, orderBy: { updatedAt: 'desc' }, take: 50 })
   return rows.map(r => {
     const d = toDoc(r)
-    return { clientId: d.clientId, type: d.type, title: d.title, rev: d.rev, targetId: d.targetId, updatedAt: d.updatedAt, photos: d.payload.photos?.length ?? 0 }
+    return { clientId: d.clientId, type: d.type, title: d.title, rev: d.rev, targetId: d.targetId, updatedAt: d.updatedAt, photos: d.payload.photos?.length ?? 0, gallery: d.payload.gallery ?? null }
   })
 }
 
