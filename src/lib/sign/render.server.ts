@@ -3,6 +3,10 @@ import { SIGN } from './config'
 import { SIGN_GLYPHS } from './glyphs.generated'
 import { signLayout, type SignBox, type SignSkip } from './layout'
 
+// Umbra din SVG e desenată de librsvg, care pornește câte un fir pe nucleu. TopHost are 128 de nuclee, dar limitează firele
+// contului: pornirea eșuează și cade tot procesul (503), nu doar poza. Un fir ajunge. Se citește la prima randare.
+process.env.RAYON_NUM_THREADS ??= '1'
+
 export interface RawImage { data: Buffer; width: number; height: number; channels: 3 | 4 }
 type Glyphs = { d: string; width: number }
 
