@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
+import { cropsFor } from '@/lib/sign/crops.server'
 import Link from 'next/link'
 import { getServerT, getServerLocale, pageOpenGraph } from '@/lib/i18n/server'
 import { buildAlternates } from '@/lib/i18n/alternates'
@@ -34,6 +35,7 @@ async function getProducts() {
 
 export default async function MagazinPage() {
   const [products, t, locale] = await Promise.all([getProducts(), getServerT(), getServerLocale()])
+  const cards = await cropsFor(products.map(p => p.imageUrl), 'card')
   const contactHref = localizedHref('/contact', locale)
 
   return (
@@ -56,7 +58,7 @@ export default async function MagazinPage() {
               <article key={product.id} className="news" data-reveal>
                 <div className="media">
                   {product.imageUrl ? (
-                    <Image src={product.imageUrl} alt={product.nameRo} fill sizes="(max-width: 640px) 100vw, 380px" style={{ objectFit: 'cover' }} />
+                    <Image src={cards[product.imageUrl] ?? product.imageUrl} alt={product.nameRo} fill sizes="(max-width: 640px) 100vw, 380px" style={{ objectFit: 'cover' }} />
                   ) : (
                     <div className="ph w-full h-full" aria-hidden="true"><span style={{ fontSize: 40 }}>☦</span></div>
                   )}

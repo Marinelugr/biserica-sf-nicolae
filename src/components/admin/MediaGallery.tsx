@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { attachMedia } from '@/lib/mediaUpload'
+import SignToggle, { type SignedVersion } from '@/components/admin/media/SignToggle'
 import MediaPicker, { type MediaPickerHandle, type PickedMedia } from '@/components/admin/media/MediaPicker'
 import { movePending, removePending, setPendingCaption, type PendingMedia } from '@/lib/pendingMedia'
 import { describeLoadFailure } from '@/lib/imageLoad'
@@ -177,6 +178,13 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
       : { text: `Am șters ${total} ${total === 1 ? 'poză' : 'poze'}.`, failed: false })
   }
 
+  // „Fără semn” / „Cu semn”: poza primește o adresă nouă (în galeria salvată, serverul a actualizat deja rândul)
+  function replacePhoto(id: string, v: SignedVersion) {
+    const next = { url: v.url, thumbnailUrl: v.thumbnailUrl ?? undefined }
+    if (isPending) setPending(pendingRef.current.map(p => (p.tempId === id ? { ...p, ...next } : p)))
+    else setItems(prev => prev.map(i => (i.id === id ? { ...i, ...next } : i)))
+  }
+
   function move(index: number, dir: -1 | 1) {
     if (isPending) { setPending(movePending(pending, index, dir)); return }
     const next = [...items]
@@ -230,7 +238,6 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
           )}
           <MediaPicker
             multiple
-            withThumbnails
             primary
             computerLabel="Adaugă poze"
             useLabel="Adaugă în galerie"
@@ -285,7 +292,7 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
           {shown.map((item, i) => (
             <div key={item.id} className="mg-item" style={{ backgroundColor: '#0A0704', border: '1px solid #2A1A0A', borderRadius: '6px', overflow: 'hidden' }}>
               <div style={{ position: 'relative' }}>
-                <GalleryImage item={item} onBroken={markBroken} />
+                <GalleryImage key={item.url} item={item} onBroken={markBroken} />
                 <button type="button"
                   onClick={() => handleDelete(item.id)}
                   style={{ position: 'absolute', top: '0.35rem', right: '0.35rem', backgroundColor: 'rgba(90,10,10,0.9)', border: 'none', borderRadius: '3px', color: '#F2EBD9', cursor: 'pointer', padding: '0.15rem 0.4rem', fontSize: '0.75rem', lineHeight: 1.4 }}
@@ -298,7 +305,8 @@ export default function MediaGallery({ entityType, entityId, maxPhotos = 50, pen
                   placeholder="Caption..."
                   style={inp}
                 />
-                <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.4rem', justifyContent: 'flex-end' }}>
+                <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.4rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  <span style={{ marginRight: 'auto' }}><SignToggle url={item.url} mediaItemId={isPending ? undefined : item.id} onChange={v => replacePhoto(item.id, v)} /></span>
                   <button type="button"
                     onClick={() => move(i, -1)}
                     disabled={i === 0}

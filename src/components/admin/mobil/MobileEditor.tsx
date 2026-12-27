@@ -221,7 +221,7 @@ export default function MobileEditor() {
           </div>
           <input ref={fileRef} type="file" accept="image/*" multiple hidden data-testid="file-input" onChange={ev => { void pick(ev.target.files); ev.target.value = '' }} />
           <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={ev => { void pick(ev.target.files); ev.target.value = '' }} />
-          <p className="m-hint">{p.photos.length} / {LIMITS.photos} poze · ordine după ora fotografierii · trage de ⠿ sau folosește ↑ ↓{isGallery ? '' : ' · ★ = copertă (implicit prima)'}</p>
+          <p className="m-hint">{p.photos.length} / {LIMITS.photos} poze · ordine după ora fotografierii · trage de ⠿ sau folosește ↑ ↓{isGallery ? '' : ' · ★ = copertă (implicit prima)'} · „semn” = cu sau fără PARINTELEMARIN.COM</p>
           <PhotoList
             photos={p.photos}
             coverId={p.coverId}
@@ -231,6 +231,7 @@ export default function MobileEditor() {
             onRemove={id => e.removePhoto(clientId, id)}
             onRotate={id => { void e.rotate(clientId, id).then(err => err && setMessage({ kind: 'err', text: err })) }}
             onCover={id => setPayload(pl => ({ ...pl, coverId: id }))}
+            onSign={(id, sign) => { void e.setSign(clientId, id, sign).then(err => err && setMessage({ kind: 'err', text: err })) }}
             onRetry={id => e.retry(clientId, id)}
           />
           {caps.videos && (

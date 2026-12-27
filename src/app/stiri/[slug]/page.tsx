@@ -12,6 +12,7 @@ import ViewBadge from '@/components/ViewBadge'
 import ViewTracker from '@/components/ViewTracker'
 import { scheduledGate } from '@/lib/articleVisibility'
 import { SITE_URL } from '@/lib/site'
+import { socialImage } from '@/lib/sign/crops.server'
 import PageShell from '@/components/shell/PageShell'
 import PageHead from '@/components/shell/PageHead'
 import { isDisplayableImageUrl, onlyDisplayable } from '@/lib/imageLoad'
@@ -32,6 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = article.titleRo
   const content = article.contentRo
   const plainText = htmlToPlainText(content).substring(0, 160)
+  const image = isDisplayableImageUrl(article.imageUrl) ? await socialImage(article.imageUrl) : null
   return {
     title,
     description: plainText,
@@ -45,13 +47,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: 'Biserica Sfântul Ierarh Nicolae',
       locale: 'ro_RO',
       publishedTime: article.publishedAt?.toISOString(),
-      images: isDisplayableImageUrl(article.imageUrl) ? [{ url: article.imageUrl, width: 1200, height: 630, alt: title }] : [],
+      images: image ? [{ url: image, width: 1200, height: 630, alt: title }] : [],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description: plainText,
-      images: isDisplayableImageUrl(article.imageUrl) ? [article.imageUrl] : undefined,
+      images: image ? [image] : undefined,
     },
   }
 }

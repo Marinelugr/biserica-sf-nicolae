@@ -76,6 +76,7 @@ const env = {
   ...process.env, DATABASE_URL: DB_URL, DIRECT_URL: DB_URL, AUTH_SECRET: 'secret-de-proba-e2e', NEXTAUTH_SECRET: 'secret-de-proba-e2e',
   NEXTAUTH_URL: BASE, AUTH_URL: BASE, AUTH_TRUST_HOST: 'true', NODE_ENV: 'production', PORT: String(WEB_PORT), HOSTNAME: '0.0.0.0',
   SUPABASE_URL: storage.url, SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY, CRON_SECRET: 'secret-cron',
+  MEDIA_ORIGINALS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'originale-')), // altfel ar scrie în ~/parohie-originale
   WEBAUTHN_ORIGIN: BASE, WEBAUTHN_RP_ID: 'localhost',
 }
 const diff = await promisify(execFile)('node_modules/.bin/prisma', ['migrate', 'diff', '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--script'], { env, encoding: 'utf8' })

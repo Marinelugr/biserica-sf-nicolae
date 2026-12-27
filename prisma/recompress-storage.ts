@@ -86,7 +86,9 @@ async function collectTargets(filter?: Filter): Promise<Target[]> {
     }
   }
 
-  return targets
+  // Pozele din registru au semnul și hash-ul fișierului public reținut: nu se rescriu pe loc (docs/semn-poze.md).
+  const registered = new Set((await prisma.mediaAsset.findMany({ select: { publicUrl: true, thumbUrl: true } })).flatMap(a => [a.publicUrl, a.thumbUrl]))
+  return targets.filter(t => !registered.has(t.url))
 }
 
 async function main() {

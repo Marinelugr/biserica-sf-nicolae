@@ -42,6 +42,8 @@ export interface DraftPhoto {
   lastModified: number | null
   seq: number
   name: string
+  /** are semnul pe ea; lipsește la pozele vechi, la care nu se poate schimba */
+  signed?: boolean
   /** doar în telefon: poza încă nu e încărcată (serverul nu o primește) */
   local?: boolean
 }
@@ -130,6 +132,7 @@ export function sanitizeDraft(input: unknown, clientId: string): DraftDoc {
       id: s(o.id, 64) || `p${i}`, url, thumbnailUrl: s(o.thumbnailUrl, 1000) || null,
       width: int(o.width), height: int(o.height), takenAt: n(o.takenAt), lastModified: n(o.lastModified),
       seq: n(o.seq) ?? i, name: s(o.name, 120),
+      ...(typeof o.signed === 'boolean' ? { signed: o.signed } : {}),
     }]
   })
   const rawVideos = Array.isArray(p.videos) ? p.videos : []

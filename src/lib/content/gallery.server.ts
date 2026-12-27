@@ -1,3 +1,4 @@
+import { withSizes } from '@/lib/sign/assets.server'
 import { prisma } from '@/lib/prisma'
 import { ContentError } from './errors'
 
@@ -51,7 +52,7 @@ export function galleryRows(items: unknown, entityType: unknown, entityId: unkno
 
 /** Leagă pozele (în ordinea dată) de o entitate — ca înainte, la salvarea unui formular nou. */
 export async function attachGallery(items: unknown, entityType: unknown, entityId: unknown) {
-  const data = galleryRows(items, entityType, entityId)
+  const data = await withSizes(galleryRows(items, entityType, entityId))
   const { count } = await prisma.mediaItem.createMany({ data })
   return count
 }
@@ -69,7 +70,7 @@ export async function appendGallery(items: { url: string }[], entityType: string
     throw new ContentError(400, `Galeria are ${existing.length} poze din cel mult ${opts.max}: mai încap ${Math.max(0, opts.max - existing.length)}. Scoate din pozele alese sau șterge din galerie, din admin-ul complet.`)
   }
   const start = existing.reduce((m, x) => Math.max(m, x.order + 1), 0)
-  const data = galleryRows(fresh.map(x => x.item), entityType, entityId).map((row, i) => ({ ...row, id: fresh[i].id, order: start + i }))
+  const data = (await withSizes(galleryRows(fresh.map(x => x.item), entityType, entityId))).map((row, i) => ({ ...row, id: fresh[i].id, order: start + i }))
   const { count } = await prisma.mediaItem.createMany({ data, skipDuplicates: true })
   return count
 }
@@ -78,7 +79,7 @@ export async function appendGallery(items: { url: string }[], entityType: string
 export async function replaceGallery(items: unknown[], entityType: string, entityId: string) {
   const existing = await prisma.mediaItem.findMany({ where: { entityType, entityId }, select: { url: true, thumbnailUrl: true } })
   const keep = new Set(existing.flatMap(m => [m.url, m.thumbnailUrl]).filter((u): u is string => !!u))
-  const data = items.length ? galleryRows(items, entityType, entityId, keep) : []
+  const data = items.length ? await withSizes(galleryRows(items, entityType, entityId, keep)) : []
   await prisma.$transaction([
     prisma.mediaItem.deleteMany({ where: { entityType, entityId } }),
     ...(data.length ? [prisma.mediaItem.createMany({ data })] : []),

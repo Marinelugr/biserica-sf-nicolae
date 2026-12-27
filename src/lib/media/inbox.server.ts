@@ -1,9 +1,10 @@
 // Nucleul „Adaugă de pe telefon”: sesiuni, încărcări în inbox, folosire, curățare.
 // Rutele sunt subțiri și doar transformă MediaError în răspunsuri JSON.
 // Tokenul brut nu se loghează și nu se salvează nicăieri: doar hash-ul lui.
-import type { MediaInboxItem, MediaPairing } from '@prisma/client'
+import type { MediaAsset, MediaInboxItem, MediaPairing } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { processPhoneImage } from '@/lib/imageProcessorServer'
+import { AssetError, findAsset, forgetAssets, ingestPhoto, matchesCollection, renderVariant } from '@/lib/sign/assets.server'
+import type { SignCollection } from '@/lib/sign/collections'
 import { generateToken, hashToken, isTokenShape } from './token'
 import { initialExpiry, pairingStatus, renewedExpiry } from './pairingState'
 import { sniffMedia, SNIFF_BYTES } from './sniff'
@@ -13,7 +14,7 @@ import {
   HISTORY_TTL_MS, IMAGE_MAX_BYTES, MAX_FILES_PER_PAIRING, MAX_PENDING_ADMIN_INBOX, PENDING_ADMIN_TTL_MS,
   PENDING_PAIRED_TTL_MS, UPLOADING_TTL_MS, formatMb, videoMaxBytes,
 } from './limits'
-import { StorageNotConfigured, moveObject, publicUrl, putObject, readHead, removeObjects, signedUpload } from './storage.server'
+import { StorageNotConfigured, moveObject, publicUrl, readHead, removeObjects, signedUpload } from './storage.server'
 
 export class MediaError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message) }
@@ -35,7 +36,12 @@ export function limitIp(ip: string) {
 
 // ─── Cine încarcă ───────────────────────────────────────────────────────────
 
-export interface Uploader { pairingId: string | null; userId: string | null }
+export interface Uploader {
+  pairingId: string | null
+  userId: string | null
+  /** Pentru ce formular e poza (implicit conținut obișnuit). */
+  collection?: SignCollection
+}
 
 /** Validează tokenul de pe telefon. Aruncă 404 (inexistent) sau 410 (expirat/anulat). */
 export async function resolveToken(token: unknown, ip: string): Promise<MediaPairing> {
@@ -90,7 +96,7 @@ async function releaseSlot(u: Uploader) {
 
 // ─── Imagini (prin server, același pipeline ca upload-ul normal) ───────────
 
-export async function ingestImage(u: Uploader, file: File): Promise<ClientItem> {
+export async function ingestImage(u: Uploader, file: File, takenAt?: number | null): Promise<ClientItem> {
   if (file.size > IMAGE_MAX_BYTES) throw new MediaError(413, `Poza depășește ${formatMb(IMAGE_MAX_BYTES)}.`, 'size')
   if (file.size === 0) throw new MediaError(400, 'Fișierul este gol.', 'empty')
   const input = Buffer.from(await file.arrayBuffer())
@@ -101,36 +107,31 @@ export async function ingestImage(u: Uploader, file: File): Promise<ClientItem> 
   await reserveSlot(u)
   const uploaded: string[] = []
   try {
-    const img = await processPhoneImage(input, sniffed.mime)
-    if (!img) {
+    const asset = await ingestPhoto({ data: input, mime: sniffed.mime, target: 'inbox', collection: u.collection ?? 'content', takenAt })
+    if (!asset) {
       throw new MediaError(415, sniffed.mime === 'image/heic' || sniffed.mime === 'image/heif'
         ? 'Poza HEIC nu a putut fi convertită. Pe iPhone: Setări → Cameră → Formate → „Cel mai compatibil”, apoi trimite din nou.'
         : 'Fișierul nu pare o poză validă.', 'decode')
     }
-    const main = inboxPath(img.ext)
-    await putObject(main, img.buffer, img.contentType)
-    uploaded.push(main)
-    let thumb: string | null = null
-    if (img.thumb) {
-      thumb = main.replace(/\.[a-z0-9]+$/, '-thumb.webp')
-      await putObject(thumb, img.thumb, 'image/webp')
-      uploaded.push(thumb)
-    }
+    uploaded.push(asset.publicPath, ...(asset.thumbPath ? [asset.thumbPath] : []))
     const item = await prisma.mediaInboxItem.create({
       data: {
-        pairingId: u.pairingId, uploadedByUserId: u.userId, storagePath: main, thumbPath: thumb,
-        url: publicUrl(main), thumbnailUrl: thumb ? publicUrl(thumb) : null,
-        mime: img.contentType, size: img.buffer.length, width: img.width, height: img.height,
+        pairingId: u.pairingId, uploadedByUserId: u.userId, storagePath: asset.publicPath, thumbPath: asset.thumbPath,
+        url: asset.publicUrl, thumbnailUrl: asset.thumbUrl,
+        mime: mimeOfPath(asset.publicPath), size: file.size, width: asset.width, height: asset.height,
         originalName: sanitizeDisplayName(file.name), status: 'pending',
       },
     })
-    return toClientItem(item)
+    return { ...toClientItem(item), signed: asset.signed }
   } catch (err) {
     await releaseSlot(u).catch(() => {})
     await removeObjects(uploaded).catch(() => {})
+    await forgetAssets(uploaded).catch(() => {})
     throw err
   }
 }
+
+const mimeOfPath = (p: string) => `image/${extOf(p) === 'jpg' ? 'jpeg' : extOf(p)}`
 
 // ─── Video (direct din telefon în Supabase, prin URL semnat; nu trece prin Node) ──
 
@@ -203,6 +204,8 @@ export interface ClientItem {
   status: string
   createdAt: string
   fromPhoneInbox: boolean
+  /** Doar la poze: are semnul pe ea. */
+  signed?: boolean
 }
 
 export function toClientItem(i: MediaInboxItem): ClientItem {
@@ -222,10 +225,10 @@ export function toClientItem(i: MediaInboxItem): ClientItem {
   }
 }
 
-export async function createPairing(userId: string, origin: string) {
+export async function createPairing(userId: string, origin: string, collection: SignCollection = 'content') {
   const token = generateToken()
   const pairing = await prisma.mediaPairing.create({
-    data: { tokenHash: hashToken(token), createdByUserId: userId, expiresAt: initialExpiry() },
+    data: { tokenHash: hashToken(token), createdByUserId: userId, expiresAt: initialExpiry(), collection },
   })
   return { id: pairing.id, url: `${origin}/m/${token}`, expiresInMs: pairing.expiresAt.getTime() - Date.now(), maxFiles: MAX_FILES_PER_PAIRING }
 }
@@ -273,11 +276,13 @@ export async function listInbox() {
 /**
  * Mută fișierul din inbox/ în biblioteca normală (admin/, thumbnails/, video/) și întoarce adresele finale.
  * Un element deja folosit întoarce aceleași adrese (aceeași poză poate fi și copertă, și în galerie).
+ * Dacă locul unde e folosită cere alt semn decât are (ex. copertă de carte, fără semn), primește o versiune refăcută din original.
  */
-export async function consumeItem(id: string): Promise<ClientItem> {
+export async function consumeItem(id: string, collection: SignCollection = 'content'): Promise<ClientItem> {
   const item = await prisma.mediaInboxItem.findUnique({ where: { id } })
   if (!item || item.status === 'expired' || item.status === 'uploading') throw new MediaError(404, 'Fișierul nu mai este disponibil.', 'missing')
-  if (item.status === 'used') return toClientItem(item)
+  const asset = item.mime.startsWith('image/') ? await findAsset(item.url) : null
+  if (item.status === 'used') return asset ? withVariant(item, asset, collection) : toClientItem(item)
 
   // revendicare atomică: două clicuri simultane nu mută fișierul de două ori
   const claimed = await prisma.mediaInboxItem.updateMany({ where: { id, status: 'pending' }, data: { status: 'used', usedAt: new Date() } })
@@ -292,6 +297,17 @@ export async function consumeItem(id: string): Promise<ClientItem> {
   const moved: [string, string][] = []
   try {
     if (!isInboxPath(item.storagePath)) throw new Error('cale neașteptată')
+    if (asset && !(await matchesCollection(asset, collection))) {
+      const v = await renderVariant(asset, { collection })
+      const updated = await prisma.mediaInboxItem.update({
+        where: { id },
+        data: { storagePath: v.publicPath, thumbPath: v.thumbPath, url: v.publicUrl, thumbnailUrl: v.thumbUrl, width: v.width, height: v.height },
+      })
+      const old = [item.storagePath, item.thumbPath].filter((p): p is string => !!p)
+      await removeObjects(old).catch(() => {})
+      await forgetAssets(old).catch(() => {})
+      return { ...toClientItem(updated), signed: v.signed }
+    }
     const main = libraryPath(kind, extOf(item.storagePath), now)
     await moveObject(item.storagePath, main)
     moved.push([main, item.storagePath])
@@ -300,11 +316,15 @@ export async function consumeItem(id: string): Promise<ClientItem> {
       thumb = libraryPath('thumb', 'webp', now)
       await moveObject(item.thumbPath, thumb).then(() => { moved.push([thumb!, item.thumbPath!]) }, () => { thumb = null })
     }
-    const updated = await prisma.mediaInboxItem.update({
-      where: { id },
-      data: { storagePath: main, thumbPath: thumb, url: publicUrl(main), thumbnailUrl: thumb ? publicUrl(thumb) : null },
-    })
-    return toClientItem(updated)
+    const urls = { url: publicUrl(main), thumbnailUrl: thumb ? publicUrl(thumb) : null }
+    const [updated] = await prisma.$transaction([
+      prisma.mediaInboxItem.update({ where: { id }, data: { storagePath: main, thumbPath: thumb, ...urls } }),
+      prisma.mediaAsset.updateMany({
+        where: { publicPath: item.storagePath },
+        data: { publicPath: main, publicUrl: urls.url, thumbPath: thumb, thumbUrl: urls.thumbnailUrl, collection },
+      }),
+    ])
+    return { ...toClientItem(updated), ...(asset ? { signed: asset.signed } : {}) }
   } catch (err) {
     for (const [to, from] of moved.reverse()) await moveObject(to, from).catch(() => {})
     await prisma.mediaInboxItem.update({ where: { id }, data: { status: 'pending', usedAt: null } }).catch(() => {})
@@ -312,12 +332,21 @@ export async function consumeItem(id: string): Promise<ClientItem> {
   }
 }
 
+/** Element folosit deja, cerut din nou pentru alt loc: aceeași adresă dacă semnul e cel potrivit, altfel o versiune nouă. */
+async function withVariant(item: MediaInboxItem, asset: MediaAsset, collection: SignCollection): Promise<ClientItem> {
+  const v = (await matchesCollection(asset, collection)) ? asset : await renderVariant(asset, { collection })
+  return { ...toClientItem(item), url: v.publicUrl, thumbnailUrl: v.thumbUrl, width: v.width, height: v.height, signed: v.signed }
+}
+
 /** „Ignoră”: șterge fișierul din inbox. Un fișier deja folosit nu se atinge (e în conținut). */
 export async function dismissItem(id: string) {
   const item = await prisma.mediaInboxItem.findUnique({ where: { id } })
   if (!item || item.status === 'used') return
   const { count } = await prisma.mediaInboxItem.updateMany({ where: { id, status: { in: ['pending', 'uploading'] } }, data: { status: 'expired' } })
-  if (count) await removeObjects([item.storagePath, item.thumbPath].filter((p): p is string => !!p && isInboxPath(p)))
+  if (!count) return
+  const paths = [item.storagePath, item.thumbPath].filter((p): p is string => !!p && isInboxPath(p))
+  await removeObjects(paths)
+  await forgetAssets(paths)
 }
 
 // ─── Curățare (cron) ────────────────────────────────────────────────────────
@@ -335,7 +364,10 @@ export async function cleanup(now: Date = new Date()) {
     take: 500,
   })
   const paths = stale.flatMap(i => [i.storagePath, i.thumbPath]).filter((p): p is string => !!p && isInboxPath(p))
-  for (let i = 0; i < paths.length; i += 100) await removeObjects(paths.slice(i, i + 100))
+  for (let i = 0; i < paths.length; i += 100) {
+    await removeObjects(paths.slice(i, i + 100))
+    await forgetAssets(paths.slice(i, i + 100)) // și originalele private ale pozelor nefolosite
+  }
   const expired = stale.length
     ? (await prisma.mediaInboxItem.updateMany({ where: { id: { in: stale.map(i => i.id) } }, data: { status: 'expired' } })).count
     : 0
@@ -354,6 +386,7 @@ export async function cleanup(now: Date = new Date()) {
 
 /** Transformă orice eroare în JSON. Erorile neprevăzute se loghează fără URL (care poate conține tokenul). */
 export function errorResponse(err: unknown, tag: string): Response {
+  if (err instanceof AssetError) return Response.json({ error: err.message }, { status: err.status, headers: NO_STORE })
   if (err instanceof MediaError) {
     return Response.json({ error: err.message, code: err.code }, { status: err.status, headers: NO_STORE })
   }

@@ -17,6 +17,7 @@ import { localeToIntl, type Locale } from '@/lib/i18n/pick'
 import { buildAlternates } from '@/lib/i18n/alternates'
 import { publicArticleWhere } from '@/lib/articleVisibility'
 import { mergeHomepageWidgets, DEFAULT_HOMEPAGE_WIDGETS } from '@/lib/homepageWidgets'
+import { cropsFor } from '@/lib/sign/crops.server'
 import { isDisplayableImageUrl } from '@/lib/imageLoad'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -125,10 +126,14 @@ async function getHomeContent(locale: Locale) {
       }),
     ])
 
+    // prima știre are card 4:3, celelalte miniaturi de ~150 px
+    const [lead, ...rest] = articles.map(a => a.imageUrl)
+    const crops = { ...(await cropsFor(rest, 'mini')), ...(await cropsFor([lead], 'card')) }
+
     return {
       articles: articles.map(a => ({
         slug: a.slug, title: a.titleRo,
-        imageUrl: isDisplayableImageUrl(a.imageUrl) ? a.imageUrl : null, publishedAt: a.publishedAt, category: a.category,
+        imageUrl: isDisplayableImageUrl(a.imageUrl) ? crops[a.imageUrl] ?? a.imageUrl : null, publishedAt: a.publishedAt, category: a.category,
         excerpt: htmlToPlainText(a.contentRo).slice(0, 220),
       })),
       libraryBooks: libraryBooks.map(b => ({
