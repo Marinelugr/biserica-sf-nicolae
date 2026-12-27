@@ -53,6 +53,7 @@
 .m-photo .handle { width: 36px; height: 72px; display: flex; align-items: center; justify-content: center; color: var(--m-mute); font-size: 22px; touch-action: none; cursor: grab; flex-shrink: 0; }
 .m-photo .btns { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; }
 .m-photo .btns button { width: 44px; height: 36px; border-radius: 8px; border: 1px solid var(--m-line); background: #120b05; color: var(--m-ink); font-size: 19px; line-height: 1; padding: 0; }
+.m-photo .btns button.sign { font-size: 12px; }
 .m-photo .btns button:disabled { opacity: .35; }
 .m-photo .btns button[aria-pressed="true"] { background: var(--m-gold); color: #1a1206; }
 .m-msg { padding: 10px 12px; border-radius: 12px; font-size: 16px; margin: 10px 0; border: 1px solid; }

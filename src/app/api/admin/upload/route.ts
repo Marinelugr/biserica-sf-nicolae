@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { createClient } from '@supabase/supabase-js'
-import { processImageBuffer } from '@/lib/imageProcessorServer'
+import { IMAGE_MAX_BYTES } from '@/lib/media/limits'
+import { sniffMedia, SNIFF_BYTES } from '@/lib/media/sniff'
+import { ingestPhoto } from '@/lib/sign/assets.server'
+import { parseCollection } from '@/lib/sign/collections'
+import { takenAtHint } from '@/lib/sign/hints'
 
-const BUCKET = 'images'
-const MAX_SIZE_MB = 20 // client pre-compresses în unele fluxuri; oricum, serverul reprocesează mai jos
+const MAX_SIZE_MB = IMAGE_MAX_BYTES / (1024 * 1024)
 
 const ALLOWED_TYPES = [
   'image/jpeg', 'image/jpg', 'image/png', 'image/webp',
@@ -29,7 +31,6 @@ async function handleUpload(req: NextRequest) {
     return NextResponse.json({ error: 'Încărcare întreruptă sau coruptă. Încearcă din nou.' }, { status: 400 })
   }
   const file = formData.get('file') as File | null
-  const isThumbnail = formData.get('thumbnail') === 'true'
   if (!file) return NextResponse.json({ error: 'Niciun fișier trimis' }, { status: 400 })
 
   if (file.size > MAX_SIZE_MB * 1024 * 1024) {
@@ -42,33 +43,21 @@ async function handleUpload(req: NextRequest) {
 
   const safeName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60)
   const inputBuffer = Buffer.from(await file.arrayBuffer())
-  const processed = await processImageBuffer(inputBuffer, file.type)
-  if (processed.failed) {
-    const isHeic = file.type === 'image/heic' || file.type === 'image/heif'
+  // tipul real, după octeți: telefoanele trimit și HEIC cu extensia .jpg
+  const mime = sniffMedia(inputBuffer.subarray(0, SNIFF_BYTES))?.mime ?? file.type
+  const isHeic = mime === 'image/heic' || mime === 'image/heif'
+  const asset = await ingestPhoto({
+    data: inputBuffer, mime, target: 'library', name: safeName,
+    collection: parseCollection(formData.get('collection')), noSign: formData.get('noSign') === 'true', takenAt: takenAtHint(formData),
+  })
+  if (!asset) {
     return NextResponse.json({
       error: isHeic
         ? 'Formatul HEIC nu poate fi procesat pe server. Exportă poza ca JPG și încearcă din nou.'
         : 'Fișierul nu pare o poză validă.',
     }, { status: 415 })
   }
-  const basePath = isThumbnail
-    ? `thumbnails/${Date.now()}-${safeName}.${processed.ext}`
-    : `admin/${Date.now()}-${safeName}.${processed.ext}`
-
-  const supabase = createClient(supabaseUrl, serviceKey)
-
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .upload(basePath, processed.buffer, {
-      contentType: processed.contentType,
-      upsert: false,
-      cacheControl: '31536000',
-    })
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-
-  const { data: { publicUrl } } = supabase.storage.from(BUCKET).getPublicUrl(data.path)
-  return NextResponse.json({ url: publicUrl })
+  return NextResponse.json({ url: asset.publicUrl, thumbnailUrl: asset.thumbUrl, width: asset.width, height: asset.height, signed: asset.signed })
 }
 
 // Orice excepție neprevăzută devine JSON (altfel clientul primește o pagină HTML de eroare).

@@ -39,8 +39,13 @@ vi.mock('@/lib/media/storage.server', () => ({
   moveObject: vi.fn(),
   readHead: vi.fn(),
 }))
-vi.mock('@/lib/imageProcessorServer', () => ({
-  processPhoneImage: async (buf: Buffer) => ({ buffer: buf, contentType: 'image/webp', ext: 'webp', width: 10, height: 10, thumb: null }),
+vi.mock('@/lib/sign/assets.server', () => ({
+  AssetError: class extends Error {},
+  ingestPhoto: async () => {
+    const publicPath = `inbox/${crypto.randomUUID()}.webp`
+    return { publicPath, publicUrl: `https://proiect.supabase.co/${publicPath}`, thumbPath: null, thumbUrl: null, width: 10, height: 10, signed: true }
+  },
+  forgetAssets: async () => {},
 }))
 
 const { POST } = await import('./route')

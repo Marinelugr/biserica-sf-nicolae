@@ -33,7 +33,7 @@ Pagina „Instalează aplicația” (`/admin/mobil/instaleaza`) are aceleași in
 - Fiecare salvare are un număr de versiune (`rev`). O versiune mai veche, de exemplu de pe un telefon rămas offline, nu o suprascrie pe una mai nouă.
 - **Fără internet** poți scrie, alege poze și apăsa „Publică”. Pozele rămân în telefon, iar indicatorul arată „Fără internet – salvat în telefon”. Când revine conexiunea, pozele se încarcă, ciorna se salvează, iar publicarea cerută se face singură. Dacă închizi aplicația între timp, la redeschidere reia de unde a rămas.
 - La închiderea aplicației, ultimul text scris se scrie sincron și într-o copie de urgență (`localStorage`), ca să nu se piardă nici ultima frază.
-- **Încărcarea pozelor:** 3 în paralel, cu progres pe fiecare poză și progres total. Pozele se micșorează în telefon (WebP, 1920 px, HEIC → JPEG), apoi serverul le recomprimă, corectează orientarea după EXIF și șterge EXIF/GPS. Erorile de rețea sau de server se reiau singure (după 1 s, 3 s, 8 s, 15 s și 30 s). Fișierele invalide (de exemplu un `.jpg` care nu e poză) primesc mesaj și butonul „Reîncearcă”.
+- **Încărcarea pozelor:** 3 în paralel, cu progres pe fiecare poză și progres total. Pozele pleacă neatinse (doar HEIC → JPEG), apoi serverul păstrează originalul, le comprimă, pune semnul (`docs/semn-poze.md`), corectează orientarea după EXIF și șterge EXIF/GPS. Erorile de rețea sau de server se reiau singure (după 1 s, 3 s, 8 s, 15 s și 30 s). Fișierele invalide (de exemplu un `.jpg` care nu e poză) primesc mesaj și butonul „Reîncearcă”.
 
 ## Ce se instalează / tehnic
 

@@ -464,6 +464,8 @@ model MediaPairing {
   expiresAt       DateTime
   revokedAt       DateTime?
   createdAt       DateTime         @default(now())
+  /// Colecția formularului care a deschis codul (src/lib/sign/collections.ts): hotărăște semnul de la prima procesare
+  collection      String           @default("content") @db.VarChar(20)
   items           MediaInboxItem[]
 
   @@index([expiresAt])
@@ -493,6 +495,45 @@ model MediaInboxItem {
 
   @@index([pairingId, createdAt])
   @@index([status, createdAt])
+}
+
+/// Registrul pozelor procesate (docs/semn-poze.md). Un rând = o versiune publică; rândurile nu se rescriu:
+/// rotirea sau schimbarea semnului face un rând și un fișier nou (adresă nouă), pornind din originalul privat.
+model MediaAsset {
+  id             String   @id @default(cuid())
+  /// SHA-256 al fișierului primit
+  originalHash   String   @db.VarChar(64)
+  /// Calea relativă în depozitul privat; null la fișierele nemodificate (GIF animat)
+  originalPath   String?  @db.VarChar(120)
+  originalMime   String   @db.VarChar(40)
+  /// Octeți ocupați în depozit (0 dacă nu se păstrează)
+  originalSize   Int      @default(0)
+  /// SHA-256 al fișierului public: o poză deja semnată, reîncărcată, e recunoscută și nu primește al doilea semn
+  publicHash     String   @db.VarChar(64)
+  publicPath     String   @unique
+  publicUrl      String   @unique
+  thumbPath      String?
+  thumbUrl       String?
+  width          Int?
+  height         Int?
+  /// Rotire cerută în admin, după orientarea EXIF: 0 | 90 | 180 | 270
+  rotation       Int      @default(0)
+  collection     String   @db.VarChar(20)
+  /// null = după colecție; on | off = ales pentru poza asta („Fără semn”)
+  signOverride   String?  @db.VarChar(3)
+  signed         Boolean
+  /// small | no-room | animated | off
+  skipReason     String?  @db.VarChar(20)
+  /// Hash din original + rotire + semn: aceeași cerere refolosește același fișier
+  renderKey      String   @db.VarChar(64)
+  /// Data fotografierii din EXIF
+  takenAt        DateTime?
+  previousId     String?
+  createdAt      DateTime @default(now())
+
+  @@index([originalHash])
+  @@index([publicHash])
+  @@index([renderKey])
 }
 
 /// Ciornă din aplicația de pe telefon (/admin/mobil). Vezi docs/pwa-mobil.md.

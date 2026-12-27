@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server'
 const auth = vi.fn()
 const process = vi.fn()
 vi.mock('@/auth', () => ({ auth: () => auth() }))
-vi.mock('@/lib/imageProcessorServer', () => ({ processImageBuffer: (...a: unknown[]) => process(...a) }))
+vi.mock('@/lib/sign/assets.server', () => ({ ingestPhoto: (...a: unknown[]) => process(...a) }))
 
 const { POST } = await import('./route')
 

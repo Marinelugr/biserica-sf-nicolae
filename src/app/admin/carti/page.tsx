@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminSignOutButton from '@/components/admin/AdminSignOutButton'
+import SignToggle from '@/components/admin/media/SignToggle'
 import MediaPicker from '@/components/admin/media/MediaPicker'
 import {
   DndContext,
@@ -646,7 +647,8 @@ export default function AdminCartiPage() {
                     placeholder="https://..."
                     style={{ ...inp, flex: 1 }}
                   />
-                  <MediaPicker key={`img-${editBook?.id ?? 'new'}`} onPick={items => items.forEach(({ url }) => setBookForm(f => ({ ...f, imageUrl: url })))} computerLabel="Încarcă" useLabel="Folosește ca copertă" />
+                  <MediaPicker collection="book-cover" key={`img-${editBook?.id ?? 'new'}`} onPick={items => items.forEach(({ url }) => setBookForm(f => ({ ...f, imageUrl: url })))} computerLabel="Încarcă" useLabel="Folosește ca copertă" />
+                  <SignToggle url={bookForm.imageUrl} onChange={v => setBookForm(f => ({ ...f, imageUrl: v.url }))} />
                 </div>
                 {bookForm.imageUrl && (
                   <div style={{ marginTop: '0.75rem', position: 'relative', display: 'inline-block' }}>
@@ -669,6 +671,7 @@ export default function AdminCartiPage() {
                           onClick={() => setBookForm(f => ({ ...f, galleryUrls: f.galleryUrls.filter((_, j) => j !== i) }))}
                           style={{ position: 'absolute', top: '-6px', right: '-6px', background: '#5A0A0A', border: 'none', color: '#F2EBD9', borderRadius: '50%', width: '18px', height: '18px', cursor: 'pointer', fontSize: '0.65rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                         >✕</button>
+                        <SignToggle url={url} onChange={v => setBookForm(f => ({ ...f, galleryUrls: f.galleryUrls.map(u => (u === url ? v.url : u)) }))} />
                       </div>
                     ))}
                   </div>

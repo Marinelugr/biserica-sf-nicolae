@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatBytes } from '@/lib/imageOptimizer'
 import { uploadImage } from '@/lib/mediaUpload'
+import type { SignCollection } from '@/lib/sign/collections'
 import { prepareImage, videoMime } from '@/lib/media/clientPrepare'
 import { sendVideo } from '@/lib/media/xhr'
 import MediaPanel, { type PanelTab } from './MediaPanel'
@@ -30,8 +31,8 @@ interface Props {
   onPick: (items: PickedMedia[]) => void | Promise<void>
   /** Câte mai încap (galerie). */
   remaining?: number
-  /** Galeria încarcă și o miniatură separată. */
-  withThumbnails?: boolean
+  /** Ce fel de poză e: hotărăște dacă primește semnul (src/lib/sign/collections.ts). */
+  collection?: SignCollection
   /** Anunță părintele cât timp se încarcă (ex. ca să nu se salveze formularul între timp). */
   onBusyChange?: (busy: boolean) => void
   /** Pentru zona goală a galeriei („click pentru a adăuga poze”). */
@@ -45,7 +46,7 @@ interface Summary { ok: number; total: number; failures: { name: string; reason:
 const fmt = (bytes: number) => formatBytes(bytes).replace('.', ',')
 
 export default function MediaPicker({
-  multiple = false, accept = 'image', useLabel, computerLabel, onPick, remaining, withThumbnails = false,
+  multiple = false, accept = 'image', useLabel, computerLabel, onPick, remaining, collection = 'content',
   onBusyChange, handleRef, primary = false, style,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -89,12 +90,10 @@ export default function MediaPicker({
   async function uploadOne(original: File): Promise<PickedMedia> {
     const vmime = accept === 'media' ? videoMime(original) : null
     if (vmime) return uploadVideo(original, vmime)
-    const { file, thumb, originalSize } = await prepareImage(original, { thumbnail: withThumbnails, onStatus: setStatus })
+    const { file, takenAt, originalSize } = await prepareImage(original, { onStatus: setStatus })
     setStatus(file === original ? `${original.name} (${fmt(originalSize)}) · Se încarcă...` : `${fmt(originalSize)} → ${fmt(file.size)} · Se încarcă...`)
-    const url = await uploadImage(file)
-    // Miniatura e opțională: fără ea se afișează poza principală.
-    const thumbnailUrl = thumb ? await uploadImage(thumb, { thumbnail: true }).catch(() => undefined) : undefined
-    return { url, thumbnailUrl, kind: 'image', mime: file.type }
+    const { url, thumbnailUrl } = await uploadImage(file, { collection, takenAt })
+    return { url, thumbnailUrl: thumbnailUrl ?? undefined, kind: 'image', mime: file.type }
   }
 
   async function handleFiles(list: FileList | null) {
@@ -194,6 +193,7 @@ export default function MediaPicker({
         onTab={setTab}
         onClose={closePanel}
         accept={accept}
+        collection={collection}
         multiple={multiple}
         useLabel={label}
         onPick={onPick}

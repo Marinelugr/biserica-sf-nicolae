@@ -1,5 +1,6 @@
 import { errorResponse, limitIp, resolveToken } from '@/lib/media/inbox.server'
 import { clientIp } from '@/lib/media/rateLimit'
+import { parseCollection } from '@/lib/sign/collections'
 import { handleImageUpload } from '@/lib/media/uploadHandlers.server'
 
 export const dynamic = 'force-dynamic'
@@ -10,7 +11,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const ip = clientIp(req.headers)
     limitIp(ip)
     const pairing = await resolveToken((await params).token, ip)
-    return await handleImageUpload(req, { pairingId: pairing.id, userId: null })
+    return await handleImageUpload(req, { pairingId: pairing.id, userId: null, collection: parseCollection(pairing.collection) })
   } catch (err) {
     return errorResponse(err, 'media-phone-upload')
   }

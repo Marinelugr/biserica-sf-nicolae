@@ -6,6 +6,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminSignOutButton from '@/components/admin/AdminSignOutButton'
+import SignToggle from '@/components/admin/media/SignToggle'
 import MediaPicker from '@/components/admin/media/MediaPicker'
 import MediaGallery from '@/components/admin/MediaGallery'
 import { utcToChisinauLocalInputValue } from '@/lib/chisinauTime'
@@ -170,6 +171,7 @@ export default function EditArticolClient({ article }: { article: Article }) {
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     <input value={form.imageUrl} onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))} placeholder="https://..." style={{ ...inp, flex: 1 }} />
                     <MediaPicker onPick={items => items.forEach(({ url }) => setForm(f => ({ ...f, imageUrl: url })))} useLabel="Folosește ca copertă" />
+                    <SignToggle url={form.imageUrl} onChange={v => setForm(f => ({ ...f, imageUrl: v.url }))} />
                   </div>
                   {form.imageUrl && (
                     <img src={form.imageUrl} alt="" style={{ marginTop: '0.5rem', width: '80px', height: '56px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #2A1A0A' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />

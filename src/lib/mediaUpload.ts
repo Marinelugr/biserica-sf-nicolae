@@ -3,6 +3,7 @@
 // HTML (502/503), nu JSON, deci corpul se citește ca text și se parsează doar
 // dacă se poate. Mesajele ajung direct la utilizator: în română, fără termeni tehnici.
 
+import type { SignCollection } from '@/lib/sign/collections'
 import type { PendingMedia } from '@/lib/pendingMedia'
 import { toAttachPayload } from '@/lib/pendingMedia'
 
@@ -10,7 +11,8 @@ const RETRY_STATUSES = new Set([502, 503, 504])
 const RETRY_DELAY_MS = 1500
 
 interface UploadOptions {
-  thumbnail?: boolean
+  collection?: SignCollection
+  takenAt?: number | null
   signal?: AbortSignal
   /** Doar pentru teste. */
   retryDelayMs?: number
@@ -75,18 +77,21 @@ async function fetchOnce(input: string, init: RequestInit): Promise<Response> {
   }
 }
 
-/** Încarcă o poză în Storage și întoarce adresa ei publică. */
-export async function uploadImage(file: File, opts: UploadOptions = {}): Promise<string> {
+export interface UploadedPhoto { url: string; thumbnailUrl: string | null }
+
+/** Încarcă o poză; serverul o comprimă, îi pune semnul și îi face miniatura. */
+export async function uploadImage(file: File, opts: UploadOptions = {}): Promise<UploadedPhoto> {
   const fd = new FormData()
   fd.append('file', file)
-  if (opts.thumbnail) fd.append('thumbnail', 'true')
+  if (opts.collection) fd.append('collection', opts.collection)
+  if (opts.takenAt) fd.append('takenAt', String(opts.takenAt))
 
   try {
     const res = await fetchWithRetry('/api/admin/upload', { method: 'POST', body: fd, signal: opts.signal }, opts.retryDelayMs ?? RETRY_DELAY_MS)
     const body = await readBody(res)
     if (!res.ok) throw new Error(messageFor(res.status, body))
     if (!body || typeof body.url !== 'string') throw new Error(`Serverul nu a răspuns (cod ${res.status}). Încearcă din nou peste un minut.`)
-    return body.url
+    return { url: body.url, thumbnailUrl: typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl : null }
   } catch (err) {
     if (isAbort(err)) throw err
     const msg = err instanceof Error ? err.message : NETWORK_MESSAGE

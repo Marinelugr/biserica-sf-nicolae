@@ -4,7 +4,7 @@
 // Un singur obiect pe pagină; componentele îl citesc prin useEngine() (useSyncExternalStore).
 
 import { useSyncExternalStore } from 'react'
-import { prepareImage } from '@/lib/media/clientPrepare'
+import { photoForm, prepareImage } from '@/lib/media/clientPrepare'
 import { xhrSend, errorText } from '@/lib/media/xhr'
 import { readExif } from '@/lib/mobile/exif'
 import { mergeChronological } from '@/lib/mobile/order'
@@ -21,6 +21,8 @@ export interface LocalDraft {
   error: string | null
 }
 export interface UploadState { status: 'queued' | 'uploading' | 'error' | 'done'; progress: number; error?: string; attempts?: number; transient?: boolean }
+type PhotoVersion = Pick<DraftPhoto, 'url' | 'thumbnailUrl' | 'width' | 'height' | 'signed'>
+const versionOf = (v: PhotoVersion): PhotoVersion => ({ url: v.url, thumbnailUrl: v.thumbnailUrl, width: v.width, height: v.height, signed: v.signed })
 interface BlobRecord { id: string; clientId: string; blob: Blob; name: string; type: string; lastModified: number }
 
 const SERVER_SAVE_MS = 5000
@@ -282,23 +284,22 @@ class Engine {
     const attempts = (this.uploads.get(photoId)?.attempts ?? 0) + 1
     this.setUpload(photoId, { status: 'uploading', progress: 0.02, attempts })
     try {
-      const original = new File([rec.blob], rec.name || 'poza.jpg', { type: rec.type, lastModified: rec.lastModified })
+      // conținutul se copiază în memorie: poza pleacă acum neatinsă, iar Safari poate întrerupe trimiterea unui Blob citit direct din IndexedDB
+      const original = new File([await rec.blob.arrayBuffer()], rec.name || 'poza.jpg', { type: rec.type, lastModified: rec.lastModified })
       const prepared = await prepareImage(original)
-      const form = new FormData()
-      form.append('file', prepared.file)
       let last = 0
       const r = await xhrSend({
-        method: 'POST', url: '/api/admin/media/phone/upload', body: form,
+        method: 'POST', url: '/api/admin/media/phone/upload', body: photoForm(prepared),
         onProgress: f => { if (f - last > 0.05 || f === 1) { last = f; this.setUpload(photoId, { status: 'uploading', progress: 0.05 + f * 0.85, attempts }) } },
       })
       if (r.status !== 201 || typeof r.body?.id !== 'string') throw Object.assign(new Error(errorText(r)), { permanent: r.status >= 400 && r.status < 500 && r.status !== 429 })
       const used = await api(`/api/admin/media/inbox/${encodeURIComponent(r.body.id)}/use`, { method: 'POST' })
       if (used.status !== 200 || typeof used.body?.url !== 'string') throw new Error(errMsg(used))
-      const item = used.body as { url: string; thumbnailUrl: string | null; width: number | null; height: number | null }
+      const item = used.body as unknown as PhotoVersion
       if (still()) {
         this.update(clientId, doc => ({
           ...doc,
-          payload: { ...doc.payload, photos: doc.payload.photos.map(p => p.id === photoId ? { ...p, url: item.url, thumbnailUrl: item.thumbnailUrl, width: item.width, height: item.height, local: undefined } : p) },
+          payload: { ...doc.payload, photos: doc.payload.photos.map(p => p.id === photoId ? { ...p, ...versionOf(item), local: undefined } : p) },
         }))
       }
       await idbDelete(BLOBS, photoId).catch(() => {})
@@ -336,9 +337,25 @@ class Engine {
     const r = await api('/api/admin/mobil/rotate', { method: 'POST', body: JSON.stringify({ url: p.url, degrees: 90 }) }).catch(() => null)
     this.setUpload(photoId, { status: 'done', progress: 1 })
     if (!r || r.status !== 200) return r ? errMsg(r) : 'Fără conexiune.'
-    const n = r.body as { url: string; thumbnailUrl: string; width: number; height: number }
-    this.update(clientId, doc => ({ ...doc, payload: { ...doc.payload, photos: doc.payload.photos.map(x => x.id === photoId ? { ...x, url: n.url, thumbnailUrl: n.thumbnailUrl, width: n.width, height: n.height } : x) } }))
+    this.setVersion(clientId, photoId, r.body as unknown as PhotoVersion)
     return null
+  }
+
+  /** „Fără semn” / „Cu semn” pentru o singură poză: serverul face o versiune nouă din original. */
+  async setSign(clientId: string, photoId: string, sign: boolean): Promise<string | null> {
+    const p = this.drafts.get(clientId)?.doc.payload.photos.find(x => x.id === photoId)
+    if (!p || p.local) return 'Așteaptă să se încarce poza.'
+    if (!this.online) return 'Schimbarea semnului are nevoie de internet.'
+    this.setUpload(photoId, { status: 'uploading', progress: 0.5 })
+    const r = await api('/api/admin/media/sign', { method: 'POST', body: JSON.stringify({ url: p.url, sign }) }).catch(() => null)
+    this.setUpload(photoId, { status: 'done', progress: 1 })
+    if (!r || r.status !== 200) return r ? errMsg(r) : 'Fără conexiune.'
+    this.setVersion(clientId, photoId, r.body as unknown as PhotoVersion)
+    return null
+  }
+
+  private setVersion(clientId: string, photoId: string, v: PhotoVersion) {
+    this.update(clientId, doc => ({ ...doc, payload: { ...doc.payload, photos: doc.payload.photos.map(x => (x.id === photoId ? { ...x, ...versionOf(v) } : x)) } }))
   }
 
   // ── publicare ──

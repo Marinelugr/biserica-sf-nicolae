@@ -1,3 +1,4 @@
+import { withSizes } from '@/lib/sign/assets.server'
 import { prisma } from '@/lib/prisma'
 import { ContentError } from './errors'
 
@@ -51,7 +52,7 @@ export function galleryRows(items: unknown, entityType: unknown, entityId: unkno
 
 /** Leagă pozele (în ordinea dată) de o entitate — ca înainte, la salvarea unui formular nou. */
 export async function attachGallery(items: unknown, entityType: unknown, entityId: unknown) {
-  const data = galleryRows(items, entityType, entityId)
+  const data = await withSizes(galleryRows(items, entityType, entityId))
   const { count } = await prisma.mediaItem.createMany({ data })
   return count
 }
@@ -60,7 +61,7 @@ export async function attachGallery(items: unknown, entityType: unknown, entityI
 export async function replaceGallery(items: unknown[], entityType: string, entityId: string) {
   const existing = await prisma.mediaItem.findMany({ where: { entityType, entityId }, select: { url: true, thumbnailUrl: true } })
   const keep = new Set(existing.flatMap(m => [m.url, m.thumbnailUrl]).filter((u): u is string => !!u))
-  const data = items.length ? galleryRows(items, entityType, entityId, keep) : []
+  const data = items.length ? await withSizes(galleryRows(items, entityType, entityId, keep)) : []
   await prisma.$transaction([
     prisma.mediaItem.deleteMany({ where: { entityType, entityId } }),
     ...(data.length ? [prisma.mediaItem.createMany({ data })] : []),

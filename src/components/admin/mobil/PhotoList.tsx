@@ -11,6 +11,7 @@ interface Props {
   onRemove: (id: string) => void
   onRotate: (id: string) => void
   onCover: (id: string) => void
+  onSign: (id: string, sign: boolean) => void
   onRetry: (id: string) => void
 }
 
@@ -59,7 +60,9 @@ function Row({ photo, index, count, isCover, upload, p, dragging, over, onHandle
         <button type="button" onClick={() => p.onRotate(photo.id)} disabled={!!photo.local} aria-label={`Rotește poza ${index + 1}`} data-testid="rotate">⟳</button>
         <button type="button" onClick={() => p.onCover(photo.id)} aria-pressed={isCover} aria-label={`Fă poza ${index + 1} copertă`} data-testid="cover">★</button>
         <button type="button" onClick={() => p.onReorder(move(p.photos, index, index + 1))} disabled={index === count - 1} aria-label={`Mută poza ${index + 1} mai jos`} data-testid="down">↓</button>
-        <span />
+        {photo.signed === undefined ? <span /> : (
+          <button type="button" className="sign" onClick={() => p.onSign(photo.id, !photo.signed)} disabled={!!photo.local || status !== 'done' || upload?.status === 'uploading'} aria-pressed={photo.signed} aria-label={photo.signed ? `Scoate semnul de pe poza ${index + 1}` : `Pune semnul pe poza ${index + 1}`} data-testid="sign">semn</button>
+        )}
         <button type="button" onClick={() => p.onRemove(photo.id)} aria-label={`Șterge poza ${index + 1}`} data-testid="remove">✕</button>
       </div>
     </li>

@@ -9,7 +9,7 @@
 ## Arhitectură
 - Tabele noi: `MediaPairing` (doar SHA-256 al tokenului; TTL 30 min, prelungit cât e deschisă fereastra, max 4 h; max 30 fișiere, numărare atomică) și `MediaInboxItem` (`uploading|pending|used|expired`).
 - Token: 32 de octeți aleatori (256 biți), base64url. Tokenul brut apare doar în URL-ul arătat adminului.
-- Poze: telefon (HEIC→JPEG, micșorare canvas) → `POST /api/media/pairing/<token>/upload` → verificare după octeți (JPEG, PNG, WebP, GIF, HEIC/HEIF; fără SVG/PDF) → același `processImageBuffer` (sharp) + rescriere fără EXIF/GPS + miniatură → Storage `inbox/<uuid>.webp`.
+- Poze: telefon (HEIC→JPEG, restul neatinse) → `POST /api/media/pairing/<token>/upload` → verificare după octeți (JPEG, PNG, WebP, GIF, HEIC/HEIF; fără SVG/PDF) → procesorul comun (`docs/semn-poze.md`): original privat, semn, fără EXIF/GPS, miniatură → Storage `inbox/<uuid>.webp`.
 - Video: URL semnat Supabase → telefonul trimite direct în Storage (nu trece prin Node) → `complete` verifică primii octeți (MP4/MOV/WebM) și mărimea; altfel șterge.
 - „Folosește”: mută fișierul din `inbox/` în `admin/`, `thumbnails/`, `video/` și dă formularului adresa publică, exact ca un upload obișnuit (merge și pe formulare nesalvate).
 - Polling la 2 s (fără SSE/WebSocket). Rate limit în memorie: 60 cereri/min/IP, 45/min/token, 20 tokenuri greșite/min/IP.

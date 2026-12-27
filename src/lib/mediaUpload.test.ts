@@ -25,21 +25,22 @@ afterEach(() => { vi.unstubAllGlobals() })
 describe('uploadImage', () => {
   it('întoarce adresa la succes', async () => {
     const f = mockFetch(json(200, { url: 'https://x/storage/v1/object/public/images/a.webp' }))
-    await expect(uploadImage(file)).resolves.toBe('https://x/storage/v1/object/public/images/a.webp')
+    await expect(uploadImage(file)).resolves.toEqual({ url: 'https://x/storage/v1/object/public/images/a.webp', thumbnailUrl: null })
     expect(f).toHaveBeenCalledTimes(1)
     const body = f.mock.calls[0][1].body as FormData
     expect(body.get('thumbnail')).toBeNull()
   })
 
-  it('trimite thumbnail=true pentru miniatură', async () => {
+  it('trimite colecția și data fotografierii', async () => {
     const f = mockFetch(json(200, { url: 'u' }))
-    await uploadImage(file, { thumbnail: true })
-    expect((f.mock.calls[0][1].body as FormData).get('thumbnail')).toBe('true')
+    await uploadImage(file, { collection: 'book-cover', takenAt: 1700000000000 })
+    const body = f.mock.calls[0][1].body as FormData
+    expect([body.get('collection'), body.get('takenAt')]).toEqual(['book-cover', '1700000000000'])
   })
 
   it('reîncearcă o dată după un 502 HTML', async () => {
     const f = mockFetch(html(502), json(200, { url: 'u2' }))
-    await expect(uploadImage(file, { retryDelayMs: 0 })).resolves.toBe('u2')
+    await expect(uploadImage(file, { retryDelayMs: 0 })).resolves.toEqual({ url: 'u2', thumbnailUrl: null })
     expect(f).toHaveBeenCalledTimes(2)
   })
 
@@ -68,7 +69,7 @@ describe('uploadImage', () => {
 
   it('eroare de rețea urmată de succes', async () => {
     mockFetch(new TypeError('Failed to fetch'), json(200, { url: 'u3' }))
-    await expect(uploadImage(file, { retryDelayMs: 0 })).resolves.toBe('u3')
+    await expect(uploadImage(file, { retryDelayMs: 0 })).resolves.toEqual({ url: 'u3', thumbnailUrl: null })
   })
 
   it('folosește mesajul {error} trimis de server', async () => {

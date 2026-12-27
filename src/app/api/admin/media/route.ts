@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { withSizes } from '@/lib/sign/assets.server'
 import { prisma } from '@/lib/prisma'
 import { attachGallery } from '@/lib/content/gallery.server'
 import { ContentError } from '@/lib/content/errors'
@@ -47,8 +48,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'url, entityType și entityId sunt obligatorii' }, { status: 400 })
   }
 
+  const [{ width, height }] = await withSizes<{ url: string; width?: number | null; height?: number | null }>([{ url }])
   const item = await prisma.mediaItem.create({
-    data: { url, thumbnailUrl: thumbnailUrl || null, caption: caption || null, order: order ?? 0, entityType, entityId },
+    data: { url, ...(width && height ? { width, height } : {}), thumbnailUrl: thumbnailUrl || null, caption: caption || null, order: order ?? 0, entityType, entityId },
   })
   return NextResponse.json(item, { status: 201 })
 }
