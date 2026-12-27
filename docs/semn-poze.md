@@ -52,6 +52,11 @@ Comutatoarele sunt în **Admin → Semn pe poze** și se aplică pozelor încăr
 
 Logo-urile, iconițele, fundalurile și imaginile OG implicite sunt fișiere statice din `public/` și nu trec prin procesor.
 
+## Limita de fire de pe TopHost
+Umbra semnului e desenată de `librsvg`, care pornește implicit câte un fir pe nucleu (128 pe server). Contul are limită de
+fire, iar eșecul oprește tot procesul: 503 la încărcarea unei poze sau la `/foto/<id>/card.jpg`. De aceea
+`render.server.ts` pune `RAYON_NUM_THREADS=1`. În jurnalul Passenger, problema apare ca „global thread pool has not been initialized”.
+
 ## Unde se taie poza
 | Loc | Rezolvare |
 | --- | --- |
