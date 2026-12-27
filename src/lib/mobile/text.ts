@@ -53,3 +53,18 @@ export function htmlToText(html: string): string {
 export function wordCount(text: string): number {
   return text.trim() ? text.trim().split(/\s+/).length : 0
 }
+
+// Videoclipurile adăugate de pe telefon stau la sfârșitul textului, ca <video> identic cu cel din editorul de pe calculator.
+const VIDEO = '<video\\b[^>]*?\\ssrc="([^"]*)"[^>]*>\\s*</video>'
+const TRAILING_VIDEOS = new RegExp(`(?:\\s*(?:${VIDEO.replace('(', '(?:')}|<p>\\s*</p>))+\\s*$`, 'i')
+
+export function videosHtml(urls: string[]): string {
+  return urls.map(u => `<video controls="true" preload="metadata" playsinline="true" src="${esc(u)}"></video>`).join('')
+}
+
+/** Desparte videoclipurile de la sfârșit de restul textului (cele din mijloc rămân în text). */
+export function splitVideos(html: string): { html: string; videos: string[] } {
+  const tail = TRAILING_VIDEOS.exec(html)
+  const videos = tail ? [...tail[0].matchAll(new RegExp(VIDEO, 'gi'))].map(m => unesc(m[1])) : []
+  return videos.length ? { html: html.slice(0, tail!.index), videos } : { html, videos: [] }
+}

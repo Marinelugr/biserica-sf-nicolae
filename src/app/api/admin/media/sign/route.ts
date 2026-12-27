@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(req: Request) {
   try {
-    await requireAdminId()
+    await requireAdminId(req)
     const body = (await req.json().catch(() => null)) as { states?: unknown; url?: unknown; sign?: unknown; mediaItemId?: unknown } | null
     if (Array.isArray(body?.states)) {
       const urls = body.states.filter((u): u is string => typeof u === 'string').slice(0, 200)

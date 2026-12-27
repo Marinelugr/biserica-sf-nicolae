@@ -56,3 +56,12 @@ cache-ului**: o postare publicată apare la următoarea cerere. Vizibilitatea pu
   2026-12-23: 423 de obiecte, 326 MB din 1 GB (planul Free).
 - Pozele din producție: 5 articole au galerie, cea mai mare are 50 de poze. Limita de 100 de poze per postare e
   deja impusă de `attachMany`.
+
+## 5. Completări (2026-12-27)
+
+Prima versiune era deja în `main` (PR #27). Față de cerința completă lipseau: video, ștergere, dată, „Poze în galerie”,
+confirmarea publicării, verificarea CSRF, CSP, delogarea, reautentificarea la 30 de zile, imaginile de pornire iPhone și
+testele în WebKit. Service worker-ul păstra scheletul paginilor de sub login; acum păstrează doar un schelet public.
+
+- **Data la editare** (observația din §4): telefonul păstrează acum data postării. Calculatorul a rămas neschimbat.
+- **Neatins, recomandare:** loginul cu parolă (`src/auth.ts`) nu are limită de încercări. Loginul cu passkey are.

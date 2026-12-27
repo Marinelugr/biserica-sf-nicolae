@@ -2,8 +2,8 @@ import { prisma } from '@/lib/prisma'
 import { ContentError } from '@/lib/content/errors'
 import { updateAnunt } from '@/lib/content/anunturi.server'
 import { utcToChisinauLocalInputValue } from '@/lib/chisinauTime'
-import { emptyPayload, type DraftDoc, type DraftPhoto, type DraftType } from './draft'
-import { htmlToText, isSimpleHtml } from './text'
+import { emptyPayload, type DraftDoc, type DraftPhoto, type DraftType, type DraftVideo } from './draft'
+import { htmlToText, isSimpleHtml, splitVideos } from './text'
 
 export type PostKind = 'article' | 'book' | 'anunt'
 export type PostStatus = 'ciorna' | 'publicat' | 'programat' | 'expirat'
@@ -63,8 +63,28 @@ export async function unpublishPost(kind: string, id: string) {
     }
     return
   }
-  throw new ContentError(400, 'Rugăciunile și acatistele nu au stare de publicare; se pot șterge doar de pe calculator.')
+  throw new ContentError(400, 'Rugăciunile și acatistele nu au stare de publicare; se pot doar șterge.')
 }
+
+/**
+ * Ștergere definitivă, ca butonul „Șterge” din admin-ul de pe calculator; la articole se scot și legăturile galeriei.
+ * Fișierele rămân în Storage (pot fi folosite și în alte postări).
+ */
+export async function deletePost(kind: string, id: string) {
+  let count: number
+  if (kind === 'article') {
+    const [, r] = await prisma.$transaction([
+      prisma.mediaItem.deleteMany({ where: { entityType: 'article', entityId: id } }),
+      prisma.article.deleteMany({ where: { id } }),
+    ])
+    count = r.count
+  } else if (kind === 'book') count = (await prisma.libraryBook.deleteMany({ where: { id } })).count
+  else if (kind === 'anunt') count = (await prisma.anunt.deleteMany({ where: { id } })).count
+  else throw new ContentError(400, 'Tip de postare necunoscut.')
+  if (count !== 1) throw new ContentError(404, 'Postarea nu a fost găsită (poate e deja ștearsă).')
+}
+
+const videosOf = (urls: string[]): DraftVideo[] => urls.map((url, i) => ({ id: `v${i}`, url, name: `Video ${i + 1}`, size: null }))
 
 const photo = (id: string, url: string, thumb: string | null, w: number | null, h: number | null, seq: number): DraftPhoto =>
   ({ id, url, thumbnailUrl: thumb, width: w, height: h, takenAt: null, lastModified: null, seq, name: '' })
@@ -77,12 +97,14 @@ export async function draftFromPost(kind: string, id: string, clientId: string):
     const items = await prisma.mediaItem.findMany({ where: { entityType: 'article', entityId: id }, orderBy: { order: 'asc' } })
     const photos = items.map((m, i) => photo(m.id, m.url, m.thumbnailUrl, m.width, m.height, i))
     const coverId = photos.find(p => p.url === a.imageUrl)?.id ?? null
-    const simple = isSimpleHtml(a.contentRo)
+    const body = splitVideos(a.contentRo)
+    const simple = isSimpleHtml(body.html)
     const type: DraftType = a.category && /eveniment/i.test(a.category) ? 'stire' : 'articol'
     return {
       clientId, type, title: a.titleRo, rev: 1, targetId: id,
       payload: {
-        ...emptyPayload(type), text: simple ? htmlToText(a.contentRo) : '', textLocked: !simple, photos, coverId,
+        ...emptyPayload(type), text: simple ? htmlToText(body.html) : '', textLocked: !simple, photos, coverId, videos: videosOf(body.videos),
+        date: a.published && a.publishedAt ? utcToChisinauLocalInputValue(a.publishedAt).slice(0, 10) : null,
         category: a.category ?? '', scheduleAt: a.scheduledFor && a.scheduledFor > new Date() ? utcToChisinauLocalInputValue(a.scheduledFor) : null,
       },
     }
@@ -92,11 +114,12 @@ export async function draftFromPost(kind: string, id: string, clientId: string):
     if (!b) throw new ContentError(404, 'Postarea nu a fost găsită.')
     const urls = [...(b.imageUrl ? [b.imageUrl] : []), ...b.galleryUrls.filter(u => u !== b.imageUrl)]
     const photos = urls.map((u, i) => photo(`b${i}`, u, null, null, null, i))
-    const simple = isSimpleHtml(b.contentRo)
+    const body = splitVideos(b.contentRo)
+    const simple = isSimpleHtml(body.html)
     const type = BOOK_TYPES[b.type] ?? 'rugaciune'
     return {
       clientId, type, title: b.titleRo, rev: 1, targetId: id,
-      payload: { ...emptyPayload(type), text: simple ? htmlToText(b.contentRo) : '', textLocked: !simple, photos, coverId: photos[0]?.id ?? null },
+      payload: { ...emptyPayload(type), text: simple ? htmlToText(body.html) : '', textLocked: !simple, photos, videos: videosOf(body.videos), coverId: photos[0]?.id ?? null },
     }
   }
   if (kind === 'anunt') {

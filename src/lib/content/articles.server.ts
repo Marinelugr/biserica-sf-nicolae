@@ -19,10 +19,14 @@ export interface ArticleInput {
   seoKeywords?: unknown
 }
 
+/** Doar pentru aplicația de pe telefon (nu vine din corpul cererii): id fix, ca o publicare reluată să nu se dubleze. */
+export interface CreateOptions { id?: string }
+export interface ArticleOptions extends CreateOptions { publishedAt?: Date }
+
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 /** Exact transformările de până acum din rutele /api/admin/stiri. */
-export function articleData(input: ArticleInput) {
+export function articleData(input: ArticleInput, publishedAt = new Date()) {
   const published = !!input.published
   return {
     titleRo: str(input.titleRo),
@@ -30,25 +34,25 @@ export function articleData(input: ArticleInput) {
     category: str(input.category) || null,
     imageUrl: str(input.imageUrl) || null,
     published,
-    publishedAt: published ? new Date() : null,
+    publishedAt: published ? publishedAt : null,
     scheduledFor: input.scheduledFor ? chisinauLocalToUTC(str(input.scheduledFor)) : null,
     contentRo: str(input.contentRo),
     seoKeywords: normalizeSeoKeywords(input.seoKeywords as string | undefined),
   } satisfies Prisma.ArticleUncheckedCreateInput
 }
 
-export async function createArticle(input: ArticleInput) {
+export async function createArticle(input: ArticleInput, opts: ArticleOptions = {}) {
   if (!input.titleRo || !input.slug) throw new ContentError(400, 'Titlul și slug-ul sunt obligatorii')
   try {
-    return await prisma.article.create({ data: articleData(input) })
+    return await prisma.article.create({ data: { ...articleData(input, opts.publishedAt), ...(opts.id ? { id: opts.id } : {}) } })
   } catch (err) {
     if ((err as { code?: string }).code === 'P2002') throw new ContentError(409, 'Slug-ul există deja')
     throw err
   }
 }
 
-export async function updateArticle(id: string, input: ArticleInput) {
-  return prisma.article.update({ where: { id }, data: articleData(input) })
+export async function updateArticle(id: string, input: ArticleInput, opts: Pick<ArticleOptions, 'publishedAt'> = {}) {
+  return prisma.article.update({ where: { id }, data: articleData(input, opts.publishedAt) })
 }
 
 /** Slug liber pentru un titlu: „titlu”, apoi „titlu-2”, „titlu-3”… (fără să schimbe slug-ul articolului editat). */
