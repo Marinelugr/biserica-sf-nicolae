@@ -69,6 +69,7 @@ Instalate (doar nume):
 | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID` | nu mai sunt folosite de aplicație (pagina Live a fost scoasă, 2026-10-23); pot fi șterse din `~/.config/parohie/env` (de Marin) |
 | `MEDIA_ORIGINALS_DIR`, `MEDIA_ORIGINALS_LIMIT_MB` | opționale, vezi `docs/semn-poze.md` (implicit `~/parohie-originale`, 8000 MB) |
 | `CRON_SECRET` | generat nou pentru TopHost (cel din Vercel nu mai e folosit) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_TOKEN` | încă neinstalate; opționale, vezi `docs/calendar-social.md` |
 
 Nu se pun pe server: `DIRECT_URL` (doar pentru CLI Prisma). Lipsesc intenționat: `RESEND_API_KEY`,
 `CONTACT_EMAIL_TO` — **formularul de contact nu trimite email** (nici pe Vercel nu trimitea), de reparat
@@ -101,6 +102,7 @@ La rotirea `CRON_SECRET` nu e nimic altceva de schimbat: `parohie-cron.sh` îl c
 | --- | --- |
 | 00:00 | `/api/cron/sfinti` (adaugă sfinții pe azi + 3 zile, idempotent) |
 | 04:00 | `/api/cron/feeds` (mitropolia.md, protopopiatul-criuleni-dubasari.md) |
+| la 10 min, 01:00–03:59 | `/api/cron/social-calendar` (**de adăugat**; postează doar la 04:xx ora Chișinăului, vezi `docs/calendar-social.md`) |
 
 `~/bin/parohie-cron.sh <cale>` citește `CRON_SECRET` din `~/.config/parohie/env` și îl dă lui `curl`
 prin stdin (`-K -`). Cererea merge la `https://parintelemarin.com` fixat pe `195.178.106.95` cu

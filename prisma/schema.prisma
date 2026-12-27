@@ -619,3 +619,31 @@ model PrayerProgramItem {
   @@index([programId, order])
   @@index([linkedContentId])
 }
+
+// ─── Calendarul zilei pe rețele sociale (docs/calendar-social.md) ─────────────
+
+/// O postare pe zi și destinație (constrângerea unică garantează asta). E și jurnalul: se păstrează 90 de zile.
+model SocialPost {
+  id          String    @id @default(cuid())
+  /// Ziua din Chișinău, AAAA-LL-ZZ
+  day         String    @db.VarChar(10)
+  /// telegram | facebook
+  destination String    @db.VarChar(20)
+  /// new | posting | posted | failed | uncertain
+  status      String    @default("new") @db.VarChar(20)
+  externalId  String?   @db.VarChar(120)
+  attempts    Int       @default(0)
+  /// Mesaj scurt, fără secrete
+  error       String?   @db.VarChar(300)
+  /// ex. „fără sfinți în calendar”
+  note        String?   @db.VarChar(300)
+  /// cron | manual
+  origin      String    @default("cron") @db.VarChar(10)
+  /// Cât timp nu mai poate încerca nimeni altcineva
+  lockedUntil DateTime?
+  postedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([day, destination])
+}

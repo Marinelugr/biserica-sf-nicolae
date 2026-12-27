@@ -183,6 +183,7 @@ export default function MobileHome() {
       <StorageNotice mode="info" />
       <div className="m-actions" style={{ marginTop: 16 }}>
         <Link className="m-btn small" href="/admin/mobil/instaleaza">📲 Instalează aplicația</Link>
+        <a className="m-btn small" href="/admin/calendar-social" data-testid="calendar-social">🗓 Calendarul zilei</a>
         <a className="m-btn small" href="/admin">Admin complet</a>
         <button type="button" className="m-btn small" onClick={signOutNow} data-testid="logout">{confirm === 'logout' ? 'Sigur ieși?' : 'Ieși din cont'}</button>
       </div>
