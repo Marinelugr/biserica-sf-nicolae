@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
+import SignToggle from '@/components/admin/media/SignToggle'
 import MediaPicker from '@/components/admin/media/MediaPicker'
 import MediaGallery from '@/components/admin/MediaGallery'
 import { attachPendingMedia } from '@/lib/mediaUpload'
@@ -123,6 +124,7 @@ export default function NouArticolPage() {
                       onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
                       placeholder="https://..." style={{ ...inp, flex: 1 }} />
                     <MediaPicker onPick={items => items.forEach(({ url }) => setForm(f => ({ ...f, imageUrl: url })))} useLabel="Folosește ca copertă" />
+                    <SignToggle url={form.imageUrl} onChange={v => setForm(f => ({ ...f, imageUrl: v.url }))} />
                   </div>
                 </div>
               </div>

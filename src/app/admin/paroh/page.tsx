@@ -214,7 +214,7 @@ export default function AdminParohPage() {
                     <label style={lbl}>URL fotografie</label>
                     <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                       <input value={form.photoUrl} onChange={e => set('photoUrl', e.target.value)} placeholder="https://..." style={{ ...inp, flex: 1 }} />
-                      <MediaPicker onPick={items => items.forEach(({ url }) => set('photoUrl', url))} computerLabel="Încarcă foto" useLabel="Folosește ca fotografie" />
+                      <MediaPicker collection="portrait" onPick={items => items.forEach(({ url }) => set('photoUrl', url))} computerLabel="Încarcă foto" useLabel="Folosește ca fotografie" />
                     </div>
                   </div>
                   {form.photoUrl && (

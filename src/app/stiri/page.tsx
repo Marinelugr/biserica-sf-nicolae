@@ -8,6 +8,7 @@ import { buildAlternates } from '@/lib/i18n/alternates'
 import { publicArticleWhere } from '@/lib/articleVisibility'
 import PageShell from '@/components/shell/PageShell'
 import PageHead from '@/components/shell/PageHead'
+import { cropsFor } from '@/lib/sign/crops.server'
 import { isDisplayableImageUrl } from '@/lib/imageLoad'
 
 export const dynamic = 'force-dynamic'
@@ -37,6 +38,7 @@ async function getArticles() {
 
 export default async function StiriPage() {
   const [articles, t, locale] = await Promise.all([getArticles(), getServerT(), getServerLocale()])
+  const cards = await cropsFor(articles.map(a => a.imageUrl), 'card')
 
   return (
     <PageShell aside="compact">
@@ -54,7 +56,7 @@ export default async function StiriPage() {
               <div className="media">
                 {isDisplayableImageUrl(article.imageUrl) ? (
                   <Image
-                    src={article.imageUrl}
+                    src={cards[article.imageUrl] ?? article.imageUrl}
                     alt={article.titleRo}
                     fill
                     sizes="(max-width: 768px) 100vw, 380px"

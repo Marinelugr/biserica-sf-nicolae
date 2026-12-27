@@ -1,11 +1,11 @@
 'use client'
 
 // Încărcarea de pe telefon: pagina publică /m/[token] și /admin/telefon (admin logat pe telefon).
-// Mobile-first, text mare. Pozele se pregătesc în browser (HEIC → JPEG, micșorare, fără EXIF), video-urile
+// Mobile-first, text mare. Pozele se pregătesc în browser (HEIC → JPEG; restul pleacă neatinse), video-urile
 // merg direct în stocare prin URL semnat. Fișierele se trimit pe rând (serverul procesează o poză odată).
 
 import { useEffect, useRef, useState } from 'react'
-import { prepareImage, videoMime } from '@/lib/media/clientPrepare'
+import { photoForm, prepareImage, videoMime } from '@/lib/media/clientPrepare'
 import { errorText, sendVideo, xhrSend } from '@/lib/media/xhr'
 
 type Status = 'waiting' | 'preparing' | 'uploading' | 'done' | 'error'
@@ -71,11 +71,9 @@ export default function PhoneUploader({ imageEndpoint, videoEndpoint, imageMaxBy
         if (!r.ok) { if (r.status === 410) setFatal(r.error); throw new Error(r.error) }
       } else {
         if (e.file.size > imageMaxBytes) throw (new Error(`Poza are ${mb(e.file.size)}; limita este ${mb(imageMaxBytes)}.`))
-        const { file } = await prepareImage(e.file)
+        const prepared = await prepareImage(e.file)
         patch(e.key, { status: 'uploading' })
-        const fd = new FormData()
-        fd.append('file', file)
-        const r = await xhrSend({ method: 'POST', url: imageEndpoint, body: fd, onProgress: f => patch(e.key, { progress: f }) })
+        const r = await xhrSend({ method: 'POST', url: imageEndpoint, body: photoForm(prepared), onProgress: f => patch(e.key, { progress: f }) })
         if (r.status === 410) setFatal(errorText(r))
         if (r.status !== 201) throw new Error(errorText(r))
       }

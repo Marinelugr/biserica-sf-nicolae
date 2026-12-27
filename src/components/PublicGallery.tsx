@@ -33,6 +33,11 @@ export default function PublicGallery({ items }: Props) {
   const hintShown = useRef(false)
   const [measured, setMeasured] = useState<Record<string, number>>({})
 
+  function measure(item: GalleryItem, el: HTMLImageElement) {
+    if ((item.width && item.height) || !el.naturalWidth || !el.naturalHeight) return
+    setMeasured(m => (m[item.id] ? m : { ...m, [item.id]: el.naturalWidth / el.naturalHeight }))
+  }
+
   const open = useCallback((i: number) => {
     setLightbox(i)
     setFade(true)
@@ -97,11 +102,9 @@ export default function PublicGallery({ items }: Props) {
                 decoding="async"
                 width={item.width ?? undefined}
                 height={item.height ?? undefined}
-                onLoad={e => {
-                  if (item.width && item.height) return
-                  const el = e.currentTarget
-                  if (el.naturalWidth && el.naturalHeight) setMeasured(m => (m[item.id] ? m : { ...m, [item.id]: el.naturalWidth / el.naturalHeight }))
-                }}
+                // o poză încărcată înainte ca React să pornească nu mai dă onLoad: o măsurăm din ref
+                ref={el => { if (el?.complete) measure(item, el) }}
+                onLoad={e => measure(item, e.currentTarget)}
                 onError={e => { const el = e.target as HTMLImageElement; if (item.thumbnailUrl && el.src !== item.url) el.src = item.url }}
               />
               {item.caption && <span className="pg-cap">{item.caption}</span>}
@@ -116,7 +119,7 @@ export default function PublicGallery({ items }: Props) {
         .pg-just .pg-item img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; transition: transform .25s; }
         .pg-just .pg-item:hover img { transform: scale(1.03); }
         .pg-just .pg-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-        .pg-just .pg-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.4rem 0.6rem; color: var(--ink); font-size: 14px; line-height: 1.35; text-align: left; background: linear-gradient(transparent, rgba(3, 6, 16, 0.85)); }
+        .pg-just .pg-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.4rem 0.6rem calc(0.4rem + 9% / var(--r)); /* descrierea stă deasupra semnului de jos */ color: var(--ink); font-size: 14px; line-height: 1.35; text-align: left; background: linear-gradient(transparent, rgba(3, 6, 16, 0.85)); }
         /* ultimul rând nu se întinde peste măsură (umplutura ia restul) */
         .pg-just .pg-fill { flex-grow: 999; flex-basis: 0; height: 0; }
         @media (max-width: 640px) { .pg-just .pg-item { flex-basis: calc(var(--r) * 120px) !important; } .pg-just { gap: 4px; } }

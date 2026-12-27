@@ -69,6 +69,7 @@ const env = {
   ...process.env, DATABASE_URL: DB_URL, DIRECT_URL: DB_URL, AUTH_SECRET: 'secret-de-proba-e2e', NEXTAUTH_SECRET: 'secret-de-proba-e2e',
   NEXTAUTH_URL: BASE, AUTH_URL: BASE, AUTH_TRUST_HOST: 'true', NODE_ENV: 'production', PORT: String(WEB_PORT), HOSTNAME: '0.0.0.0',
   SUPABASE_URL: storage.url, SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY, CRON_SECRET,
+  MEDIA_ORIGINALS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'originale-')), // altfel ar scrie în ~/parohie-originale
 }
 
 const diff = await promisify(execFile)('node_modules/.bin/prisma', ['migrate', 'diff', '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--script'], { env, encoding: 'utf8' })
@@ -195,7 +196,7 @@ try {
   check('copertă de pe calculator: adresa din Storage în câmp', (await coverInput.inputValue()).startsWith(`${STORAGE_PUBLIC}admin/`))
   await picker(admin, 'Adaugă în galerie').getByTestId('media-picker-file').setInputFiles([photoB, photoC])
   await admin.waitForFunction(() => document.querySelectorAll('.mg-item').length === 2, null, { timeout: 30000 })
-  check('galerie de pe calculator (2 poze, cu miniaturi): în așteptare', [...storage.objects.keys()].filter(k => k.startsWith('images/thumbnails/')).length === 2)
+  check('galerie de pe calculator (2 poze, cu miniaturi): în așteptare', [...storage.objects.keys()].filter(k => k.startsWith('images/thumbnails/')).length === 3) // a treia: a copertei (acum miniatura o face serverul)
 
   // ─── 2. Copertă de pe telefon (articol nou) ──────────────────────────────
   step('Articol nou: copertă de pe telefon (poză + video)')
@@ -334,7 +335,7 @@ try {
   check('„Din bibliotecă” → „Încărcate de pe telefon”: fișierul de pe /admin/telefon e vizibil', await panel(admin).getByText('Încărcate de pe telefon').count() === 1)
   await panel(admin).getByRole('button', { name: 'Folosește ca icoană' }).first().click()
   await panel(admin).waitFor({ state: 'detached', timeout: 15000 })
-  check('sfânt: icoana din bibliotecă în câmp', /-telefon-/.test(await admin.locator('input[placeholder="https://..."]').last().inputValue()))
+  check('sfânt: icoana din bibliotecă în câmp (versiune fără semn)', /\/images\/admin\//.test(await admin.locator('input[placeholder="https://..."]').last().inputValue()))
   await mobAdminCtx.close()
 
   // ─── 9. Expirare / revocare în interfață ─────────────────────────────────

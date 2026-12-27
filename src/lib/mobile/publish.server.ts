@@ -7,6 +7,8 @@ import { isOurStorageUrl, replaceGallery } from '@/lib/content/gallery.server'
 import { chisinauLocalToUTC } from '@/lib/chisinauTime'
 import { coverOf, sanitizeDraft, type DraftDoc } from './draft'
 import { textToHtml } from './text'
+import { findAsset, forCollection } from '@/lib/sign/assets.server'
+import type { SignCollection } from '@/lib/sign/collections'
 import { deleteDraft } from './drafts.server'
 
 export type PublishAction = 'publish' | 'schedule' | 'draft'
@@ -44,6 +46,12 @@ async function existingUrls(d: DraftDoc): Promise<Set<string>> {
   return new Set()
 }
 
+/** Adresa pozei potrivite pentru locul ei (coperta de carte are altă regulă de semn decât galeria). */
+async function urlFor(url: string, collection: SignCollection): Promise<string> {
+  const asset = await findAsset(url)
+  return asset ? (await forCollection(asset, collection)).publicUrl : url
+}
+
 /**
  * Publică / programează / salvează pe site o ciornă de pe telefon, prin aceleași servicii ca admin-ul de pe calculator
  * (aceeași validare, același slug, aceeași galerie). La succes, ciorna de pe telefon se șterge.
@@ -78,14 +86,16 @@ export async function publishDraft(userId: string, clientId: string, input: unkn
     if (action !== 'publish') throw new ContentError(400, 'Rugăciunile și acatistele se publică direct (Biblioteca nu are ciorne sau programare). Ciorna rămâne pe telefon.')
     const existing = d.targetId ? await prisma.libraryBook.findUnique({ where: { id: d.targetId } }) : null
     if (d.targetId && !existing) throw new ContentError(404, 'Postarea editată nu mai există.')
+    const galleryUrls: string[] = []
+    for (const ph of p.photos) if (ph.id !== cover?.id) galleryUrls.push(await urlFor(ph.url, 'content'))
     const input = {
       titleRo: d.title.trim(),
       type: existing?.type ?? BOOK_TYPE[d.type],
       categoryId: existing?.categoryId ?? '',
       contentRo: p.textLocked && existing ? existing.contentRo : textToHtml(p.text),
       author: existing?.author ?? '', source: existing?.source ?? '',
-      imageUrl: cover?.url ?? '',
-      galleryUrls: p.photos.filter(ph => ph.id !== cover?.id).map(ph => ph.url),
+      imageUrl: cover ? await urlFor(cover.url, 'book-cover') : '',
+      galleryUrls,
       videoUrl: existing?.videoUrl ?? '', videoTitle: existing?.videoTitle ?? '', seoKeywords: existing?.seoKeywords ?? '',
     }
     const b = existing ? await updateBook(existing.id, input) : await createBook(input)

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminSignOutButton from '@/components/admin/AdminSignOutButton'
+import SignToggle from '@/components/admin/media/SignToggle'
 import MediaPicker from '@/components/admin/media/MediaPicker'
 import MediaGallery from '@/components/admin/MediaGallery'
 
@@ -145,7 +146,8 @@ export default function AdminSfantulNicolaePage() {
                         placeholder="https://... sau încarcă mai jos"
                         style={{ ...inp, flex: 1 }}
                       />
-                      <MediaPicker onPick={items => items.forEach(({ url }) => set('iconUrl', url))} useLabel="Folosește ca icoană" />
+                      <MediaPicker collection="saint-icon" onPick={items => items.forEach(({ url }) => set('iconUrl', url))} useLabel="Folosește ca icoană" />
+                      <SignToggle url={form.iconUrl} onChange={v => set('iconUrl', v.url)} />
                     </div>
                     <p style={{ color: '#3A2A0A', fontFamily: 'Georgia, serif', fontSize: '0.75rem', marginTop: '0.4rem' }}>
                       Introduceți un URL sau încărcați direct din calculator.

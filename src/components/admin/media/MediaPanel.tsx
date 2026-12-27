@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import type { SignCollection } from '@/lib/sign/collections'
 import QrCode from './QrCode'
 import InboxGrid from './InboxGrid'
 import { C, Spinner, smallBtn, type Accept, type InboxItem, type PickedMedia } from './types'
@@ -18,6 +19,7 @@ interface Props {
   onTab: (t: PanelTab) => void
   onClose: () => void
   accept: Accept
+  collection: SignCollection
   multiple: boolean
   useLabel: string
   onPick: (items: PickedMedia[]) => void | Promise<void>
@@ -46,7 +48,7 @@ function mmss(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-export default function MediaPanel({ open, tab, onTab, onClose, accept, multiple, useLabel, onPick, remaining }: Props) {
+export default function MediaPanel({ open, tab, onTab, onClose, accept, collection, multiple, useLabel, onPick, remaining }: Props) {
   const [pairing, setPairing] = useState<Pairing | null>(null)
   const [pairStatus, setPairStatus] = useState<PairStatus>('idle')
   const [pairError, setPairError] = useState('')
@@ -65,7 +67,7 @@ export default function MediaPanel({ open, tab, onTab, onClose, accept, multiple
     setPairStatus('creating')
     setPairError('')
     try {
-      const res = await fetch('/api/admin/media/pairing', { method: 'POST' })
+      const res = await fetch(`/api/admin/media/pairing?collection=${collection}`, { method: 'POST' })
       const body = await readJson(res)
       if (res.status !== 201 || !body) throw new Error(errorOf(res, body))
       setPairing({ id: String(body.id), url: String(body.url), deadline: Date.now() + Number(body.expiresInMs), maxFiles: Number(body.maxFiles), count: 0 })
@@ -75,7 +77,7 @@ export default function MediaPanel({ open, tab, onTab, onClose, accept, multiple
       setPairStatus('error')
       setPairError(err instanceof Error && err.message !== 'Failed to fetch' ? err.message : 'Nu s-a putut genera codul. Verifică internetul și încearcă din nou.')
     }
-  }, [])
+  }, [collection])
 
   async function revoke(thenCreate: boolean) {
     if (pairing && pairStatus === 'active') {
@@ -173,7 +175,7 @@ export default function MediaPanel({ open, tab, onTab, onClose, accept, multiple
     setBusy(b => ({ ...b, [item.id]: 'use' }))
     setErrors(e => ({ ...e, [item.id]: undefined }))
     try {
-      const res = await fetch(`/api/admin/media/inbox/${item.id}/use`, { method: 'POST' })
+      const res = await fetch(`/api/admin/media/inbox/${item.id}/use?collection=${collection}`, { method: 'POST' })
       const body = await readJson(res)
       if (!res.ok || !body) throw new Error(errorOf(res, body))
       const used = body as unknown as InboxItem

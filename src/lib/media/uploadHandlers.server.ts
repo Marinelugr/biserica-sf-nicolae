@@ -1,5 +1,6 @@
 import { completeVideo, ingestImage, MediaError, NO_STORE, startVideo, type Uploader } from './inbox.server'
 import { IMAGE_MAX_BYTES } from './limits'
+import { takenAtHint } from '@/lib/sign/hints'
 
 const MULTIPART_OVERHEAD = 64 * 1024
 
@@ -17,7 +18,7 @@ export async function handleImageUpload(req: Request, u: Uploader): Promise<Resp
   }
   const file = form.get('file')
   if (!(file instanceof File)) throw new MediaError(400, 'Niciun fișier trimis.', 'bad')
-  return Response.json(await ingestImage(u, file), { status: 201, headers: NO_STORE })
+  return Response.json(await ingestImage(u, file, takenAtHint(form)), { status: 201, headers: NO_STORE })
 }
 
 /** POST JSON: {action:'start', size, type, name} → URL semnat; {action:'complete', itemId} → verificare. */

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import os from 'node:os'
+import path from 'node:path'
 import { NextRequest } from 'next/server'
 
 // processImageBuffer real; sharp simulat să arunce (ca binarul fără HEVC) doar când `sharpThrows`.
@@ -7,6 +9,11 @@ const upload = vi.fn()
 let sharpThrows = false
 
 vi.mock('@/auth', () => ({ auth: () => auth() }))
+vi.mock('@/lib/prisma', async () => {
+  const { table } = await import('@/lib/sign/testkit')
+  return { prisma: { mediaAsset: table([], 'a'), setting: table([], 's') } }
+})
+vi.stubEnv('MEDIA_ORIGINALS_DIR', path.join(os.tmpdir(), `originale-decode-${process.pid}`))
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     storage: {
@@ -88,7 +95,7 @@ describe('POST /api/admin/upload — fișiere nedecodabile', () => {
     const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#c00' } }).jpeg().toBuffer()
     const res = await send(new File([new Uint8Array(jpeg)], 'mic.jpg', { type: 'image/jpeg' }))
     expect(res.status).toBe(200)
-    expect((await res.json()).url).toMatch(/^https:\/\/proiect\.supabase\.co\/storage\/v1\/object\/public\/images\/admin\/\d+-mic\.(jpg|webp)$/)
-    expect(upload).toHaveBeenCalledTimes(1)
+    expect((await res.json()).url).toMatch(/^https:\/\/proiect\.supabase\.co\/storage\/v1\/object\/public\/images\/admin\/\d+-mic-[0-9a-f]{14}\.(jpg|webp)$/)
+    expect(upload).toHaveBeenCalledTimes(2) // poza și miniatura (acum o face serverul)
   })
 })

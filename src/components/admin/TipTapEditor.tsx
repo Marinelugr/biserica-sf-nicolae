@@ -1,12 +1,13 @@
 'use client'
 
-import { useEditor, EditorContent, Extension } from '@tiptap/react'
+import { useEditor, useEditorState, EditorContent, Extension } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
 import { useEffect, useState } from 'react'
+import SignToggle from '@/components/admin/media/SignToggle'
 import MediaPicker, { type PickedMedia } from '@/components/admin/media/MediaPicker'
 import { VideoNode } from '@/components/admin/tiptap/VideoNode'
 
@@ -112,6 +113,8 @@ export default function TipTapEditor({ value, onChange, placeholder = 'Scrieți 
   }
 
   const linkActive = editor?.isActive('link')
+  // poza selectată în text: apare „Fără semn” / „Cu semn”
+  const imageSrc = useEditorState({ editor, selector: ({ editor: e }) => (e?.isActive('image') ? (e.getAttributes('image').src as string) : '') })
 
   // Inserează la poziția cursorului (focus() o restabilește după clicul din fereastra media).
   function insertMedia(items: PickedMedia[]) {
@@ -189,6 +192,8 @@ export default function TipTapEditor({ value, onChange, placeholder = 'Scrieți 
         >
           🖼️ Poză / video
         </button>
+
+        {imageSrc && <SignToggle url={imageSrc} onChange={v => editor?.chain().focus().updateAttributes('image', { src: v.url }).run()} />}
 
         {showLinkInput && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', marginLeft: '0.25rem' }}>

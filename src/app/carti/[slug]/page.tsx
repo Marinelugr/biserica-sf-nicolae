@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { socialImage } from '@/lib/sign/crops.server'
 import { notFound } from 'next/navigation'
 import ContentCoverImage from '@/components/shared/ContentCoverImage'
 import PublicGallery from '@/components/PublicGallery'
@@ -52,6 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = book.titleRo
   const content = book.contentRo
   const plain = htmlToPlainText(content).substring(0, 160)
+  const image = book.imageUrl ? await socialImage(book.imageUrl) : null
   return {
     title: `${title} | Bibliotecă Ortodoxă`,
     description: plain,
@@ -62,13 +64,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: await pageUrl(`/carti/${slug}`),
       siteName: 'Biserica Sfântul Ierarh Nicolae',
       locale: 'ro_RO',
-      images: book.imageUrl ? [{ url: book.imageUrl }] : [],
+      images: image ? [{ url: image }] : [],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description: plain,
-      images: book.imageUrl ? [book.imageUrl] : undefined,
+      images: image ? [image] : undefined,
     },
   }
 }
