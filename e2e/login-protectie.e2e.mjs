@@ -100,6 +100,8 @@ async function attacks() {
 
 async function passkey(R, ctx, page) {
   if (R.engine === 'chromium') {
+    // autentificatorul virtual răspunde singur și la completarea automată din câmpul de email: rămâne doar butonul
+    await page.addInitScript(() => { PublicKeyCredential.isConditionalMediationAvailable = async () => false })
     const cdp = await ctx.newCDPSession(page); await cdp.send('WebAuthn.enable')
     const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })
     await cdp.send('WebAuthn.addCredential', { authenticatorId, credential: { credentialId: R.cred.toString('base64'), isResidentCredential: true, rpId: 'localhost', privateKey: R.key.export({ type: 'pkcs8', format: 'der' }).toString('base64'), userHandle: Buffer.from(`u-${R.id}`).toString('base64'), signCount: 0 } })
@@ -131,7 +133,7 @@ async function ui(R, browser) {
   const mobile = R.w < 500, opts = { viewport: { width: R.w, height: R.h }, isMobile: mobile, hasTouch: mobile, locale: 'ro-RO', timezoneId: 'Europe/Chisinau', extraHTTPHeaders: { 'x-forwarded-for': R.ip } }
   const ctx = await browser.newContext(opts), page = await ctx.newPage(), errors = []
   page.setDefaultTimeout(20_000)
-  const watch = p => { p.on('console', m => m.type() === 'error' && errors.push(m.text().slice(0, 160))); p.on('pageerror', e => { if (!/access control checks/.test(e.message)) errors.push(e.message) }) }
+  const watch = p => { p.on('console', m => m.type() === 'error' && errors.push(`${m.text().slice(0, 160)} ${m.location().url}`)); p.on('pageerror', e => { if (!/access control checks/.test(e.message)) errors.push(e.message) }) }
   watch(page)
   const err = page.getByTestId('login-error')
   const tryLogin = async (p, pass) => { await p.fill('#login-email', R.email); await p.fill('#login-password', pass); await p.getByRole('button', { name: 'Intră în cont' }).click() }
@@ -188,6 +190,6 @@ try {
   for (const b of Object.values(browsers)) await b.close()
   const stored = JSON.stringify([await q(`SELECT * FROM "LoginFailure"`), await q(`SELECT * FROM "LoginThrottle"`)])
   check('date', 'în bază și în jurnalul serverului: fără parole, emailuri sau IP întreg', ![stored, log].some(t => /gresita|parola-de-proba|@exemplu/.test(t)) && !/203\.0\.113\.\d|198\.51\.10\d\.\d/.test(stored + log))
-} finally { web.kill('SIGKILL'); await db.stop(); await pg.close() }
+} finally { fs.writeFileSync(path.join(SHOTS, 'server.log'), log); web.kill('SIGKILL'); await db.stop(); await pg.close() }
 console.log(`\n${total - failed}/${total} verificări trecute. Capturi: ${SHOTS}`)
 process.exit(failed ? 1 : 0)

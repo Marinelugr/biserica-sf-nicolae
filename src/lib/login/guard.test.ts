@@ -161,9 +161,20 @@ describe('pagina de securitate', () => {
     expect(o.blocks.map(b => b.label)).toEqual([`Contul ${ME}`])
     expect(o.failures[0]).toMatchObject({ kind: 'confirm', blocked: true })
     const confirm = [...db.throttle.values()].find(r => r.kind === 'confirm')!
-    expect(await unlock(confirm.id)).toBe(false)
-    expect(await unlock(o.blocks[0].id)).toBe(true)
+    expect(await unlock(confirm.id, 'u1')).toBe('gone')
+    expect(await unlock(o.blocks[0].id, 'u1')).toBe('ok')
+    // treapta rămâne: alte 5 greșeli (de pe altă adresă) → 30 de minute
+    for (let i = 0; i < 4; i++) await login(ME, 'gresita', `198.51.${net}.${i}`)
+    const again = await login(ME, 'gresita', `198.51.${net}.8`)
+    expect(again.status === 'wrong' && Math.round((again.until!.getTime() - Date.now()) / 60_000)).toBe(30)
+    expect(await unlock(o.blocks[0].id, 'u1')).toBe('ok')
     expect((await login(ME, GOOD)).status).toBe('ok')
+  })
+  it('cel mult 5 deblocări la rând, ținute în bază', async () => {
+    const r = []
+    for (let i = 0; i < 7; i++) r.push(await unlock('lipsa', 'u9'))
+    expect(r).toEqual([...Array(5).fill('gone'), 'rate', 'rate'])
+    expect([...db.throttle.values()].map(x => x.kind)).toEqual(['unlock'])
   })
   it('blocarea loginului nu blochează confirmarea parolei din sesiune, și invers', async () => {
     await repeat(5, () => login(ME, 'gresita'))

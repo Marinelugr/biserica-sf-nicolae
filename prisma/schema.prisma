@@ -654,7 +654,7 @@ model SocialPost {
 model LoginThrottle {
   id          String    @id @default(cuid())
   key         String    @unique @db.VarChar(64)
-  /// account | ip | confirm (parola reintrodusă la adăugarea unui passkey)
+  /// account | ip | confirm (parola reintrodusă la adăugarea unui passkey) | unlock (deblocări din Setări)
   kind        String    @db.VarChar(10)
   /// doar la „ip”: adresa mascată, pentru pagina de securitate
   label       String?   @db.VarChar(60)

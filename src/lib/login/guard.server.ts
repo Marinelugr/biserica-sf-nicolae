@@ -9,14 +9,16 @@ import { throttleKey } from '@/lib/bible/reportCore'
 import { RateLimiter } from '@/lib/media/rateLimit'
 import { ipBucket, LEVEL_TTL_MS, maskIp, MAX_PER_ACCOUNT, MAX_PER_IP, step, WINDOW_MS } from './policy'
 
-type Kind = 'account' | 'ip' | 'confirm'
+type Kind = 'account' | 'ip' | 'confirm' | 'unlock'
 interface Slot { kind: Kind; key: string; label: string | null; max: number }
 type Reserved = { ok: true; until: Date | null; memory?: boolean } | { ok: false; until: Date }
 
 /** Orice parolă trimisă, corectă sau nu: ține baza și procesorul (bcrypt) departe de un val de cereri. */
 const perMinute = new RateLimiter(30, 60_000)
+/** Deblocări la rând din Setări, apoi pauză: o sesiune furată nu poate debloca la nesfârșit ca să ghicească parola. */
+const MAX_UNLOCKS = 5
 /** Rezerva când tabelele lipsesc sau baza refuză: aceleași limite, în memorie. */
-const memory = { account: new RateLimiter(MAX_PER_ACCOUNT, WINDOW_MS), confirm: new RateLimiter(MAX_PER_ACCOUNT, WINDOW_MS), ip: new RateLimiter(MAX_PER_IP, WINDOW_MS) }
+const memory = { account: new RateLimiter(MAX_PER_ACCOUNT, WINDOW_MS), confirm: new RateLimiter(MAX_PER_ACCOUNT, WINDOW_MS), ip: new RateLimiter(MAX_PER_IP, WINDOW_MS), unlock: new RateLimiter(MAX_UNLOCKS, WINDOW_MS) }
 
 const RETRIES = 8
 const FAILURES_KEEP_MS = 30 * 24 * 3600_000
@@ -163,7 +165,16 @@ export async function securityOverview(now = new Date()) {
   return { failures, blocks }
 }
 
-/** „confirm” nu se poate debloca de aici: o sesiune furată și-ar reseta singură limita. */
-export async function unlock(id: string): Promise<boolean> {
-  return (await prisma.loginThrottle.deleteMany({ where: { id, kind: { in: ['account', 'ip'] } } })).count === 1
+/**
+ * Ridică o blocare, dar păstrează treapta: dacă greșelile continuă, pauza următoare e tot mai lungă. Limita deblocărilor
+ * stă tot în bază. „confirm” nu se poate debloca de aici: o sesiune furată și-ar reseta singură limita.
+ */
+export async function unlock(id: string, userId: string, now = new Date()): Promise<'ok' | 'gone' | 'rate'> {
+  const quota = await reserve({ kind: 'unlock', key: guardKey('unlock', userId), label: null, max: MAX_UNLOCKS + 1 }, now)
+  if (!quota.ok || quota.until) return 'rate'
+  const { count } = await prisma.loginThrottle.updateMany({
+    where: { id, kind: { in: ['account', 'ip'] }, lockedUntil: { gt: now } },
+    data: { lockedUntil: null, attempts: 0, version: { increment: 1 } },
+  })
+  return count === 1 ? 'ok' : 'gone'
 }

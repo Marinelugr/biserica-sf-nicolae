@@ -38,7 +38,10 @@
   face o verificare bcrypt cu același cost, iar orice refuz durează cel puțin 0,9 secunde.
 - **Ce se păstrează:** contorul (`LoginThrottle`) are doar chei HMAC și IP-ul mascat; jurnalul (`LoginFailure`, 30 de zile)
   are data, IP-ul mascat și dacă emailul era al unui cont. Niciodată parola, emailul tastat sau IP-ul întreg.
-- „Deblochează” cere sesiune de admin, cerere din pagina noastră și merge de cel mult 5 ori în 15 minute.
+- „Deblochează” cere sesiune de admin și merge de cel mult 5 ori la rând, apoi intră în aceeași pauză crescătoare. Treapta
+  pauzei se păstrează: dacă greșelile continuă, următoarea blocare e mai lungă.
+- **Compromis asumat:** cine îți știe emailul poate opri temporar intrarea cu parola. E prețul regulii „alt IP nu ocolește
+  blocarea”. Passkey-ul nu e afectat, de aceea ține cel puțin unul activ.
 
 ## Celelalte rute de autentificare
 
