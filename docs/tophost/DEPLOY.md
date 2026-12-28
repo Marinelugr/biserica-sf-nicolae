@@ -64,15 +64,15 @@ Instalate (doar nume):
 | `DATABASE_URL` | Supabase **pooler** IPv4 (`aws-0-eu-west-1.pooler.supabase.com:6543`); hostul direct `db.<ref>.supabase.co` e doar IPv6 |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | storage |
 | `NEXTAUTH_SECRET` | sesiunile admin (Auth.js citește `AUTH_SECRET ?? NEXTAUTH_SECRET`) |
-| `AUTH_URL=https://parintelemarin.com`, `AUTH_TRUST_HOST=true` | ne-secrete; fără ele Auth.js respinge gazda (`UntrustedHost`) în afara Vercel |
+| `AUTH_URL=https://parintelemarin.com`, `AUTH_TRUST_HOST=true` | ne-secrete; fără ele Auth.js respinge gazda (`UntrustedHost`) |
 | `NEXT_PUBLIC_SITE_URL=https://parintelemarin.com` | ne-secret |
 | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID` | nu mai sunt folosite de aplicație (pagina Live a fost scoasă, 2026-10-23); pot fi șterse din `~/.config/parohie/env` (de Marin) |
 | `MEDIA_ORIGINALS_DIR`, `MEDIA_ORIGINALS_LIMIT_MB` | opționale, vezi `docs/semn-poze.md` (implicit `~/parohie-originale`, 8000 MB) |
-| `CRON_SECRET` | generat nou pentru TopHost (cel din Vercel nu mai e folosit) |
+| `CRON_SECRET` | generat pentru TopHost |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_TOKEN` | încă neinstalate; opționale, vezi `docs/calendar-social.md` |
 
 Nu se pun pe server: `DIRECT_URL` (doar pentru CLI Prisma). Lipsesc intenționat: `RESEND_API_KEY`,
-`CONTACT_EMAIL_TO` — **formularul de contact nu trimite email** (nici pe Vercel nu trimitea), de reparat
+`CONTACT_EMAIL_TO` — **formularul de contact nu trimite email**, de reparat
 separat (SMTP cu nodemailer + căsuță cPanel, plus eroare vizibilă în loc de „ok” fals).
 
 **`DATABASE_URL` trebuie să existe mereu.** `src/proxy.ts` importă `@/auth`, care importă
@@ -95,7 +95,7 @@ La rotirea `CRON_SECRET` nu e nimic altceva de schimbat: `parohie-cron.sh` îl c
 
 ## Cron-uri
 
-Înlocuiesc `vercel.json`. Crontab-ul contului `parintel` (bloc între `# BEGIN parohie-cron` și
+Crontab-ul contului `parintel` (bloc între `# BEGIN parohie-cron` și
 `# END parohie-cron`), cu `CRON_TZ=UTC` (serverul e pe `Europe/Chisinau`, cu oră de vară):
 
 | Oră (UTC) | Cale |
@@ -165,7 +165,7 @@ consumul de memorie cu mai multe încărcări simultane.
 | Domeniu | Nameservere | Înregistrări |
 | --- | --- | --- |
 | `parintelemarin.com` | Spaceship (`launch1/2.spaceship.net`) | `A @` → `195.178.106.95`; `www` CNAME → apex; TXT `google-site-verification` |
-| `biserica-sf-nicolae.org` | Spaceship (mutate de pe Vercel pe 2026-10-17, DNSSEC activ, DS key id 45193) | `A @`, `A www` → `195.178.106.95`; TXT `google-site-verification`; CAA (letsencrypt, sectigo, pki.goog) |
+| `biserica-sf-nicolae.org` | Spaceship (din 2026-10-17, DNSSEC activ, DS key id 45193) | `A @`, `A www` → `195.178.106.95`; TXT `google-site-verification`; CAA (letsencrypt, sectigo, pki.goog) |
 
 Certificate: AutoSSL (Let's Encrypt), separat pentru `parintelemarin.com` + `www` și pentru
 `biserica-sf-nicolae.org` + `www`, reînnoite automat de cPanel. Avertismentele AutoSSL pentru
@@ -200,8 +200,13 @@ verificare reușită.
 
 - Redirecturi: `cp -p ~/public_html/.htaccess.bak-20261017-220228 ~/public_html/.htaccess` (și
   `~/public_html/biserica-sf-nicolae.org/.htaccess.bak-20261017-220359` pentru `.org`), apoi health.
-- DNS `.org` înapoi la Vercel: Spaceship → domeniu → Nameservers → `ns1/ns2.vercel-dns.com`
-  (proiectul Vercel e oprit, deci ar da 402).
+
+## Notă: eliminarea Vercel (2026-12-28)
+
+Site-ul rula înainte pe Vercel. Au fost scoase din repo `vercel.json` (cele două cron-uri rulează din crontab-ul de aici),
+`public/vercel.svg` și toate mențiunile din cod și documente. Aplicația nu folosea pachete `@vercel/*` sau variabile `VERCEL_*`.
+Imaginile Open Graph vin din `next/og`, parte din Next.js. Proiectul din contul Vercel și legătura lui cu GitHub se
+opresc separat, din conturile respective.
 
 ## Ce NU e încă făcut
 
