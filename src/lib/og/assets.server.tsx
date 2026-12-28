@@ -14,7 +14,7 @@ export const MARK = { file: 'logo-mark.png', width: 73, height: 150 }
 export const FOOTER_SPACING = 5.6 // 0,2 em la 28 px
 
 // Câte un nume pentru fiecare subset: Satori păstrează un singur font per nume, greutate și stil,
-// iar o glifă negăsită duce la fontul de rezervă, descărcat de @vercel/og de pe rețea.
+// iar o glifă negăsită duce la fontul de rezervă, descărcat de `next/og` de pe rețea.
 const FAMILY: Record<string, string> = { latin: 'Cormorant', 'latin-ext': 'Cormorant Ext', cyrillic: 'Cormorant Cyrillic' }
 export const FONT_STACK = Object.values(FAMILY).map(name => `"${name}"`).join(', ')
 const FONT_FILES = [

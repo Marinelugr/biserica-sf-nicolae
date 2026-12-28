@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Rutele /api/cron/* sunt excluse: cron-urile Vercel nu urmează redirecturi.
+      // Rutele /api/cron/* sunt excluse: cererile de cron nu urmează redirecturi.
       ...REDIRECTED_HOSTS.map(host => ({
         source: '/:path((?!api/cron/).*)',
         has: [{ type: 'host' as const, value: host }],

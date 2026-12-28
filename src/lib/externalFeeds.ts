@@ -15,8 +15,8 @@
  * Cache-ul se ține în tabelul `Setting` (o linie / sursă, valoare = JSON),
  * exact ca restul configurărilor site-ului — fără model Prisma nou, fără
  * migrare de schemă. Reîmprospătarea se face:
- *   - programat, din cron-ul /api/cron/feeds — o dată pe zi (limita planului
- *     Vercel Hobby: cron-urile pot rula cel mult zilnic), ca /api/cron/sfinti;
+ *   - programat, din cron-ul /api/cron/feeds — o dată pe zi, din
+ *     crontab-ul de pe TopHost, ca /api/cron/sfinti;
  *   - leneș, la prima vizită după expirarea TTL-ului — fallback dacă cron-ul
  *     n-a rulat (întârziere, eșec, dev local fără cron, imediat după deploy).
  *
@@ -58,7 +58,7 @@ interface FeedSource {
   refresh: () => Promise<FeedItem[]>
 }
 
-// Cron-ul reîmprospătează zilnic (limita Vercel Hobby); TTL-ul lasă o marjă
+// Cron-ul reîmprospătează zilnic; TTL-ul lasă o marjă
 // peste 24h, deci reîmprospătarea leneșă (blocantă) se declanșează practic doar
 // dacă un ciclu de cron a fost ratat. Pe sursă (PHP pe TopHost, fără cron) era 6h.
 const TTL_MS = 25 * 60 * 60 * 1000
