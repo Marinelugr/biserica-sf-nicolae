@@ -64,4 +64,4 @@ confirmarea publicării, verificarea CSRF, CSP, delogarea, reautentificarea la 3
 testele în WebKit. Service worker-ul păstra scheletul paginilor de sub login; acum păstrează doar un schelet public.
 
 - **Data la editare** (observația din §4): telefonul păstrează acum data postării. Calculatorul a rămas neschimbat.
-- **Neatins, recomandare:** loginul cu parolă (`src/auth.ts`) nu are limită de încercări. Loginul cu passkey are.
+- Loginul cu parolă nu avea limită de încercări; rezolvat separat în `docs/login-protectie.md`.

@@ -5,6 +5,7 @@ import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import PasskeyLoginButton from '@/components/admin/passkey/PasskeyLoginButton'
 import { markOfferAfterPasswordLogin } from '@/components/admin/passkey/client'
+import { blockedMinutes, minutesText } from '@/lib/login/policy'
 import { afterLoginPath, isStandalone } from '@/lib/mobile/nav'
 
 export default function AdminLoginPage() {
@@ -20,10 +21,13 @@ export default function AdminLoginPage() {
     setLoading(true)
     setError('')
 
-    const result = await signIn('credentials', { email, password, redirect: false })
+    const result = await signIn('credentials', { email, password, redirect: false }).catch(() => null)
 
-    if (result?.error) {
-      setError('Email sau parolă incorectă.')
+    if (!result || result.error) {
+      const minutes = blockedMinutes(result?.code)
+      setError(minutes !== null
+        ? `Prea multe încercări greșite. Intrarea cu parola e oprită încă ${minutesText(minutes)}. Poți intra cu Face ID / amprentă, dacă le-ai activat.`
+        : result?.error === 'CredentialsSignin' ? 'Date incorecte.' : 'Serverul nu răspunde acum. Încearcă din nou peste puțin timp.')
       setLoading(false)
     } else {
       await markOfferAfterPasswordLogin()
@@ -82,19 +86,20 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '1rem' }}>
-            <label style={lbl}>Email</label>
-            <input type="email" autoComplete="username webauthn" value={email} onChange={e => setEmail(e.target.value)} required style={inp} />
+            <label style={lbl} htmlFor="login-email">Email</label>
+            <input id="login-email" type="email" autoComplete="username webauthn" value={email} onChange={e => setEmail(e.target.value)} required style={inp} />
           </div>
 
           <div style={{ marginBottom: '1.5rem' }}>
-            <label style={lbl}>Parolă</label>
-            <input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required style={inp} />
+            <label style={lbl} htmlFor="login-password">Parolă</label>
+            <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required style={inp} />
           </div>
 
           {error && (
-            <div style={{
-              color: '#C06050',
-              fontSize: '0.875rem',
+            <div role="alert" data-testid="login-error" style={{
+              color: '#E08070',
+              fontSize: '1rem',
+              lineHeight: 1.45,
               marginBottom: '1rem',
               padding: '0.5rem 0.75rem',
               backgroundColor: '#1A0808',

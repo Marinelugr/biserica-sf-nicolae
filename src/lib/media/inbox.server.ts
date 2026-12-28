@@ -29,6 +29,8 @@ const INVALID_MSG = 'Codul nu este valid. Scanează din nou codul QR de pe calcu
 const perIp = new RateLimiter(60, 60_000)
 const perToken = new RateLimiter(45, 60_000)
 const badTokenPerIp = new RateLimiter(20, 60_000)
+const pagePerIp = new RateLimiter(30, 60_000)
+const pairingsPerUser = new RateLimiter(20, 60_000)
 
 export function limitIp(ip: string) {
   if (!perIp.take(ip)) throw new MediaError(429, 'Prea multe cereri. Așteaptă un minut și încearcă din nou.', 'rate')
@@ -62,9 +64,10 @@ export async function resolveToken(token: unknown, ip: string): Promise<MediaPai
   return pairing
 }
 
-/** Starea tokenului pentru pagina /m/[token], fără excepții. */
-export async function tokenState(token: string): Promise<'active' | 'expired' | 'revoked' | 'invalid'> {
+/** Starea tokenului pentru pagina /m/[token], fără excepții. Peste 30 de deschideri pe minut de la o adresă: `busy`. */
+export async function tokenState(token: string, ip: string): Promise<'active' | 'expired' | 'revoked' | 'invalid' | 'busy'> {
   if (!isTokenShape(token)) return 'invalid'
+  if (!pagePerIp.take(ip)) return 'busy'
   const pairing = await prisma.mediaPairing.findUnique({ where: { tokenHash: hashToken(token) } })
   return pairing ? pairingStatus(pairing) : 'invalid'
 }
@@ -226,6 +229,7 @@ export function toClientItem(i: MediaInboxItem): ClientItem {
 }
 
 export async function createPairing(userId: string, origin: string, collection: SignCollection = 'content') {
+  if (!pairingsPerUser.take(userId)) throw new MediaError(429, 'Prea multe coduri generate. Așteaptă un minut.', 'rate')
   const token = generateToken()
   const pairing = await prisma.mediaPairing.create({
     data: { tokenHash: hashToken(token), createdByUserId: userId, expiresAt: initialExpiry(), collection },

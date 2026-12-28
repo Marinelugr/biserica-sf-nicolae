@@ -106,7 +106,7 @@ async function run(P, browser) {
   check('fără sesiune → login', new URL(page.url()).pathname === '/admin/login')
   const login = async pass => { await page.fill('input[type=email]', `${P.id}@exemplu.md`); await page.fill('input[type=password]', pass); await page.press('input[type=password]', 'Enter') }
   quiet = true
-  await login('gresita'); await page.getByText('Email sau parolă incorectă.').waitFor()
+  await login('gresita'); await page.getByText('Date incorecte.').waitFor()
   quiet = false
   await login(PASS); await page.waitForURL('**/admin/mobil'); await id('new-stire').waitFor()
   check('parolă greșită → mesaj; corectă → direct în aplicație', true)
@@ -256,7 +256,12 @@ async function run(P, browser) {
   // ── peste 30 de zile de la login: din nou autentificare, cu revenire la aceeași ciornă ──
   const cookie = (await ctx.cookies()).find(c => /session-token/.test(c.name))
   const old = await encode({ secret: SECRET, salt: cookie.name, token: { sub: `u-${P.id}`, email: `${P.id}@exemplu.md`, role: 'admin', am: 'password', authAt: Math.floor(Date.now() / 1000) - 31 * 86400 } })
-  await ctx.addCookies([{ ...cookie, value: old }])
+  // un răspuns pornit înainte poate reînnoi cookie-ul după ce îl punem: se pune din nou până rămâne
+  for (let i = 0; i < 10; i++) {
+    await ctx.addCookies([{ ...cookie, value: old }]); await sleep(400)
+    if ((await ctx.cookies()).find(c => c.name === cookie.name)?.value === old) break
+    console.log(`  · [${P.id}] cookie-ul expirat a fost rescris de un răspuns întârziat; se pune din nou`)
+  }
   quiet = true
   await go(`/admin/mobil/nou?ciorna=${oid}`); await id('text').fill('Scris după 31 de zile.'); await id('text').blur()
   await id('auth-expired').waitFor(); await shot('12-sesiune')

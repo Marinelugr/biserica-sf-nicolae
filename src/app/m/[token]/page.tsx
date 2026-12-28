@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import PhoneUploader from '@/components/media/PhoneUploader'
+import { headers } from 'next/headers'
+import { clientIp } from '@/lib/media/rateLimit'
 import { tokenState } from '@/lib/media/inbox.server'
 import { IMAGE_MAX_BYTES, videoMaxBytes } from '@/lib/media/limits'
 
@@ -17,18 +19,19 @@ const wrap: React.CSSProperties = { maxWidth: 520, margin: '0 auto', padding: '1
 
 export default async function PhonePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  const state = await tokenState(token).catch(() => 'error' as const)
+  const state = await tokenState(token, clientIp(await headers())).catch(() => 'error' as const)
 
   if (state !== 'active') {
     const msg = state === 'expired' ? 'Codul a expirat.'
       : state === 'revoked' ? 'Codul a fost anulat.'
         : state === 'error' ? 'Serverul nu răspunde acum.'
+        : state === 'busy' ? 'Prea multe încercări.'
           : 'Codul nu este valid.'
     return (
       <div style={wrap}>
         <h1 style={{ fontSize: '1.7rem', color: '#C9A84C', margin: '0 0 1rem' }}>{msg}</h1>
         <p style={{ fontSize: '1.15rem', lineHeight: 1.6, color: '#D4C8A0' }}>
-          {state === 'error'
+          {state === 'error' || state === 'busy'
             ? 'Încearcă din nou peste un minut.'
             : 'Pe calculator, apasă din nou „📱 De pe telefon” (sau „Generează nou”) și scanează codul QR nou.'}
         </p>

@@ -647,3 +647,40 @@ model SocialPost {
 
   @@unique([day, destination])
 }
+
+// ─── Protecția loginului cu parolă (docs/login-protectie.md) ─────────────────
+
+/// Contorul parolelor greșite, per cont și per IP. `key` = HMAC cu sare: nici emailul, nici IP-ul nu apar în clar.
+model LoginThrottle {
+  id          String    @id @default(cuid())
+  key         String    @unique @db.VarChar(64)
+  /// account | ip | confirm (parola reintrodusă la adăugarea unui passkey) | unlock (deblocări din Setări)
+  kind        String    @db.VarChar(10)
+  /// doar la „ip”: adresa mascată, pentru pagina de securitate
+  label       String?   @db.VarChar(60)
+  attempts    Int       @default(0)
+  /// câte blocări la rând: pauza se dublează
+  level       Int       @default(0)
+  lastAt      DateTime
+  lockedUntil DateTime?
+  /// scriere condiționată: cererile simultane nu trec de limită
+  version     Int       @default(0)
+
+  @@index([lockedUntil])
+  @@index([lastAt])
+}
+
+/// Jurnalul parolelor greșite: fără parolă, fără emailul tastat, cu IP-ul mascat. Se păstrează 30 de zile.
+model LoginFailure {
+  id           String   @id @default(cuid())
+  /// login | confirm
+  kind         String   @db.VarChar(10)
+  ipMasked     String   @db.VarChar(60)
+  /// emailul tastat aparține unui cont real (se vede doar în admin)
+  knownAccount Boolean
+  /// încercarea care a pornit blocarea
+  blocked      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
